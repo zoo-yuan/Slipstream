@@ -1,0 +1,210 @@
+{
+  "generated_at": "2026-11-18 10:40:51",
+  "kernel": {
+    "pufferlib_path": "/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/pufferlib/__init__.py",
+    "binding_so": "/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/pufferlib/ocean/drive/binding.cpython-311-x86_64-linux-gnu.so",
+    "binding_sha256": "83361ab1126e1e841e90c60e4cb890fedc305fe8bc404068151e2feb1ea35116",
+    "git_sha": "39a5f3139e8520d99f19af0b9312ea44d516836a",
+    "built_by": "NO_TRAIN=1 python setup.py build_ext --inplace --force",
+    "advantage_so": "/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/pufferlib/_C.cpython-311-x86_64-linux-gnu.so",
+    "advantage_sha256": "4f80859c16d6ee876601672bf396c869f9de752c2b9b22b595d36463f698900d",
+    "torch": "2.14.1+cu126",
+    "gpu": "NVIDIA GeForce RTX 3060"
+  },
+  "benchmark": "carla_render",
+  "num_scenarios": 8,
+  "face": "clean",
+  "face_note": "env.hazard_enable=false + env.cosim_partner_slots=0 （压回 checkpoint config env 训练时带入的 hazard 面）",
+  "models": [
+    {
+      "label": "E3_4x",
+      "model_path": "/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/t5-E3-4x-champ/model_puffer_drive_001855.pt",
+      "eval_model_path": "/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/t5-E3-4x-champ/model_puffer_drive_001855.pt",
+      "format_handling": "flat_state_dict_as_is",
+      "run_dir": "/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/t5-E3-4x-champ",
+      "rc": 0,
+      "log_path": "artifacts/render-E3-4x/logs/E3_4x_clean_n8.log",
+      "csv_path": "/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/render-E3-4x/E3_4x/carla_render/clean_n8/episode_metrics.csv",
+      "num_scenarios": 8,
+      "num_episodes": 8,
+      "overrides": [
+        "load_model_path=/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/t5-E3-4x-champ/model_puffer_drive_001855.pt",
+        "eval.num_scenarios=8",
+        "eval.output_dir_name=/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/render-E3-4x/E3_4x",
+        "eval.output_subdir=clean_n8",
+        "vec.num_envs=8",
+        "env.hazard_enable=false",
+        "env.cosim_partner_slots=0"
+      ],
+      "face": {
+        "cosim_partner_slots": 0,
+        "overrides": "env.hazard_enable=false + env.cosim_partner_slots=0 （压回 checkpoint config env 训练时带入的 hazard 面）"
+      },
+      "repro_cmd": "PYTHONPATH=$PWD PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True .venv/bin/python -m pufferlib.pufferl eval puffer_drive carla_render load_model_path=/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/t5-E3-4x-champ/model_puffer_drive_001855.pt eval.num_scenarios=8 eval.output_dir_name=/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/render-E3-4x/E3_4x eval.output_subdir=clean_n8 vec.num_envs=8 env.hazard_enable=false env.cosim_partner_slots=0"
+    }
+  ],
+  "comparison": {
+    "episode_return": {
+      "E3_4x": 0.2696815230883658
+    },
+    "collision_rate": {
+      "E3_4x": 0.13827799819409847
+    },
+    "at_fault_collision_rate": {
+      "E3_4x": 0.08115935325622559
+    },
+    "offroad_rate": {
+      "E3_4x": 0.02998937456868589
+    },
+    "red_light_violation_rate": {
+      "E3_4x": 0.08903250563889742
+    },
+    "stop_sign_violation_rate": {
+      "E3_4x": 0.11306602018885314
+    },
+    "num_goals_reached": {
+      "E3_4x": 0.21294904593378305
+    },
+    "progress_ratio": {
+      "E3_4x": 0.26059283409267664
+    },
+    "making_progress_rate": {
+      "E3_4x": 0.44038453605026007
+    },
+    "comfort_score": {
+      "E3_4x": 0.90677859634161
+    },
+    "dnf_rate": {
+      "E3_4x": 0.5544489733874798
+    },
+    "score": {
+      "E3_4x": 0.015850655967369676
+    },
+    "puffer_score": {
+      "E3_4x": 0.24574148701503873
+    },
+    "n": {
+      "E3_4x": 611.0
+    },
+    "spawn_failed": {
+      "E3_4x": 0.0009765625
+    },
+    "spawn_reject_collision": {
+      "E3_4x": 0.3898662901483476
+    },
+    "spawn_reject_offroad": {
+      "E3_4x": 0.4674224629998207
+    },
+    "spawn_reject_stop_line": {
+      "E3_4x": 0.008946659043431282
+    },
+    "spawn_reject_empty_cell": {
+      "E3_4x": 0.0
+    },
+    "spawn_failed_goal": {
+      "E3_4x": 0.0
+    },
+    "stopped_at_reset": {
+      "E3_4x": 0.0
+    },
+    "early_reset_short": {
+      "E3_4x": 0.0
+    },
+    "episode_length": {
+      "E3_4x": 458.625
+    },
+    "comfort_violation_count": {
+      "E3_4x": 0.006124912906670943
+    },
+    "velocity_progress_sum": {
+      "E3_4x": 0.352081838529557
+    },
+    "lane_center_rate": {
+      "E3_4x": 0.3838987220078707
+    },
+    "avg_speed_per_agent": {
+      "E3_4x": 2.6059282422065735
+    },
+    "avg_distance_per_infraction": {
+      "E3_4x": 1419.6645704481336
+    },
+    "reward_components/collision": {
+      "E3_4x": -0.2015885745640844
+    },
+    "reward_components/offroad": {
+      "E3_4x": -0.07297774031758308
+    },
+    "reward_components/red_light": {
+      "E3_4x": -0.04275103687541559
+    },
+    "reward_components/stop_sign": {
+      "E3_4x": -0.04015305470966268
+    },
+    "reward_components/goal": {
+      "E3_4x": 0.20333476597443223
+    },
+    "reward_components/lane_align": {
+      "E3_4x": -0.023115909280022606
+    },
+    "reward_components/lane_center": {
+      "E3_4x": -0.27247575391083956
+    },
+    "reward_components/comfort": {
+      "E3_4x": -0.05945679120486602
+    },
+    "reward_components/velocity": {
+      "E3_4x": 0.15956822992302477
+    },
+    "reward_components/timestep": {
+      "E3_4x": -0.0026512012991588563
+    },
+    "reward_components/reverse": {
+      "E3_4x": -0.01953755598515272
+    },
+    "reward_components/overspeed": {
+      "E3_4x": -0.047307767847087234
+    },
+    "reward_components/progress": {
+      "E3_4x": 0.6887939842417836
+    },
+    "reward_components/ade": {
+      "E3_4x": 0.0
+    },
+    "driving_direction_score": {
+      "E3_4x": 0.9441636949777603
+    },
+    "speed_limit_compliance": {
+      "E3_4x": 0.9797486141324043
+    },
+    "multi_lane_time": {
+      "E3_4x": 20.910643875598907
+    },
+    "multi_lane_score": {
+      "E3_4x": 0.40682024601846933
+    },
+    "active_agent_count": {
+      "E3_4x": 83.75
+    },
+    "episode_timestep": {
+      "E3_4x": 458.625
+    },
+    "has_replay": {
+      "E3_4x": 1.0
+    },
+    "agents_per_batch": {
+      "E3_4x": 2048.0
+    },
+    "total_distance_travelled": {
+      "E3_4x": 255539.62268066406
+    },
+    "total_infractions": {
+      "E3_4x": 180.0
+    },
+    "distance_per_agent": {
+      "E3_4x": 418.231788348059
+    },
+    "infractions_per_agent": {
+      "E3_4x": 0.2945990180032733
+    }
+  }
+}

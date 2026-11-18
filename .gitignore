@@ -223,3 +223,17 @@ episode_metrics
 profiles/
 .scratch/
 attic/
+
+# --- 白名单：2026-11-18 DAWN 验收报告及其配套产物（其余 artifacts 仍忽略）---
+!artifacts/
+artifacts/*
+!artifacts/2026-11-18-DAWN-REPORT.html
+!artifacts/render-E3-4x/
+!artifacts/render-CHAMP16/
+
+# --- 白名单：该报告引用的交接页（其余 .scratch 仍忽略）---
+!.scratch/
+.scratch/*
+!.scratch/handoff/
+.scratch/handoff/*
+!.scratch/handoff/2026-11-18-dawn-campaign.md

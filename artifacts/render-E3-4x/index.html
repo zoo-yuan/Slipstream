@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>T3 checkpoint 对比 — carla_render × 8 scenarios × clean face</title>
+<style>
+body { font-family: -apple-system, 'Segoe UI', sans-serif; margin: 2rem; color: #222; max-width: 1080px; }
+h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 1.6rem; }
+table { border-collapse: collapse; margin: .6rem 0; font-size: .92rem; }
+td, th { border: 1px solid #ccc; padding: .3rem .6rem; }
+code { background: #f4f4f4; padding: .5rem; display: block; white-space: pre-wrap; word-break: break-all; }
+ul { font-size: .92rem; }
+</style></head><body>
+<h1>T3 checkpoint 对比评测 — carla_render × 8 scenarios × clean face</h1>
+<p>同 face 同场景数串行评测多个 checkpoint，唯一差异 = load_model_path；seed=42（benchmark 固定）。
+首跑目的（owner 批准）：e168 best vs e1682 final 定早停。汇总判读以 headline 表为先，
+全列均值备查（语义 = 上游 evaluation_summary.json 的 metrics_mean）。</p>
+<h2>headline 指标对照</h2>
+<table><tr><th>metric</th><th>E3_4x</th></tr>
+<tr><td>episode_return</td><td>0.2697</td></tr>
+<tr><td>collision_rate</td><td>0.1383</td></tr>
+<tr><td>at_fault_collision_rate</td><td>0.0812</td></tr>
+<tr><td>offroad_rate</td><td>0.0300</td></tr>
+<tr><td>red_light_violation_rate</td><td>0.0890</td></tr>
+<tr><td>stop_sign_violation_rate</td><td>0.1131</td></tr>
+<tr><td>num_goals_reached</td><td>0.2129</td></tr>
+<tr><td>progress_ratio</td><td>0.2606</td></tr>
+<tr><td>making_progress_rate</td><td>0.4404</td></tr>
+<tr><td>comfort_score</td><td>0.9068</td></tr>
+<tr><td>dnf_rate</td><td>0.5544</td></tr>
+<tr><td>score</td><td>0.0159</td></tr>
+<tr><td>puffer_score</td><td>0.2457</td></tr>
+</table>
+<h2>全列均值（其余数值列）</h2>
+<table><tr><th>metric</th><th>E3_4x</th></tr>
+<tr><td>n</td><td>611.0000</td></tr>
+<tr><td>spawn_failed</td><td>0.0010</td></tr>
+<tr><td>spawn_reject_collision</td><td>0.3899</td></tr>
+<tr><td>spawn_reject_offroad</td><td>0.4674</td></tr>
+<tr><td>spawn_reject_stop_line</td><td>0.0089</td></tr>
+<tr><td>spawn_reject_empty_cell</td><td>0.0000</td></tr>
+<tr><td>spawn_failed_goal</td><td>0.0000</td></tr>
+<tr><td>stopped_at_reset</td><td>0.0000</td></tr>
+<tr><td>early_reset_short</td><td>0.0000</td></tr>
+<tr><td>episode_length</td><td>458.6250</td></tr>
+<tr><td>comfort_violation_count</td><td>0.0061</td></tr>
+<tr><td>velocity_progress_sum</td><td>0.3521</td></tr>
+<tr><td>lane_center_rate</td><td>0.3839</td></tr>
+<tr><td>avg_speed_per_agent</td><td>2.6059</td></tr>
+<tr><td>avg_distance_per_infraction</td><td>1419.6646</td></tr>
+<tr><td>reward_components/collision</td><td>-0.2016</td></tr>
+<tr><td>reward_components/offroad</td><td>-0.0730</td></tr>
+<tr><td>reward_components/red_light</td><td>-0.0428</td></tr>
+<tr><td>reward_components/stop_sign</td><td>-0.0402</td></tr>
+<tr><td>reward_components/goal</td><td>0.2033</td></tr>
+<tr><td>reward_components/lane_align</td><td>-0.0231</td></tr>
+<tr><td>reward_components/lane_center</td><td>-0.2725</td></tr>
+<tr><td>reward_components/comfort</td><td>-0.0595</td></tr>
+<tr><td>reward_components/velocity</td><td>0.1596</td></tr>
+<tr><td>reward_components/timestep</td><td>-0.0027</td></tr>
+<tr><td>reward_components/reverse</td><td>-0.0195</td></tr>
+<tr><td>reward_components/overspeed</td><td>-0.0473</td></tr>
+<tr><td>reward_components/progress</td><td>0.6888</td></tr>
+<tr><td>reward_components/ade</td><td>0.0000</td></tr>
+<tr><td>driving_direction_score</td><td>0.9442</td></tr>
+<tr><td>speed_limit_compliance</td><td>0.9797</td></tr>
+<tr><td>multi_lane_time</td><td>20.9106</td></tr>
+<tr><td>multi_lane_score</td><td>0.4068</td></tr>
+<tr><td>active_agent_count</td><td>83.7500</td></tr>
+<tr><td>episode_timestep</td><td>458.6250</td></tr>
+<tr><td>has_replay</td><td>1.0000</td></tr>
+<tr><td>agents_per_batch</td><td>2048.0000</td></tr>
+<tr><td>total_distance_travelled</td><td>255539.6227</td></tr>
+<tr><td>total_infractions</td><td>180.0000</td></tr>
+<tr><td>distance_per_agent</td><td>418.2318</td></tr>
+<tr><td>infractions_per_agent</td><td>0.2946</td></tr>
+</table>
+<h2>模型配置</h2>
+<table><tr><th>label</th><th>eval 喂入权重</th><th>格式处理</th><th>episodes</th><th>rc</th><th>eval log</th></tr>
+<tr><td>E3_4x</td><td><code>/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/t5-E3-4x-champ/model_puffer_drive_001855.pt</code></td><td>flat_state_dict_as_is</td><td>8</td><td>0</td><td><code>artifacts/render-E3-4x/logs/E3_4x_clean_n8.log</code></td></tr>
+</table>
+<h2>face 控制（CLI Hydra override，压在 benchmark env 之上）</h2>
+<p>env.hazard_enable=false + env.cosim_partner_slots=0 （压回 checkpoint config env 训练时带入的 hazard 面）</p>
+<h2>kernel provenance</h2>
+<ul>
+<li>binding_sha256: <code>83361ab1126e1e841e90c60e4cb890fedc305fe8bc404068151e2feb1ea35116</code></li>
+<li>git_sha: 39a5f3139e8520d99f19af0b9312ea44d516836a · torch: 2.14.1+cu126 · gpu: NVIDIA GeForce RTX 3060</li>
+<li>generated_at: 2026-11-18 10:40:51</li>
+</ul>
+<h2>repro（每模型一条）</h2>
+<code>PYTHONPATH=$PWD PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True .venv/bin/python -m pufferlib.pufferl eval puffer_drive carla_render load_model_path=/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/t5-E3-4x-champ/model_puffer_drive_001855.pt eval.num_scenarios=8 eval.output_dir_name=/home/zoo/labs-y/30-simulation-and-generation/Self-Play/Slipstream/artifacts/render-E3-4x/E3_4x eval.output_subdir=clean_n8 vec.num_envs=8 env.hazard_enable=false env.cosim_partner_slots=0</code>
+</body></html>

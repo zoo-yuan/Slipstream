@@ -1,0 +1,212 @@
+{
+  "generated_at": "2026-11-16 23:06:25",
+  "kernel": {
+    "pufferlib_path": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/pufferlib/__init__.py",
+    "binding_so": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/pufferlib/ocean/drive/binding.cpython-311-x86_64-linux-gnu.so",
+    "binding_sha256": "9a4834fc128640ad0c1f2d7fcf8dbd45acaf8f14cd5b96b53858da476912a410",
+    "git_sha": "cb4b99e066741f11525ecbc99299da4038e82b35",
+    "built_by": "NO_TRAIN=1 python setup.py build_ext --inplace --force",
+    "advantage_so": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/pufferlib/_C.cpython-311-x86_64-linux-gnu.so",
+    "advantage_sha256": "4f80859c16d6ee876601672bf396c869f9de752c2b9b22b595d36463f698900d",
+    "torch": "2.14.1+cu126",
+    "gpu": "cpu"
+  },
+  "benchmark": "carla_render",
+  "num_scenarios": 8,
+  "face": "clean",
+  "face_note": "env.hazard_enable=false + env.cosim_partner_slots=0 （压回 checkpoint config env 训练时带入的 hazard 面）",
+  "models": [
+    {
+      "label": "CHAMP16_R16x",
+      "model_path": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t3-f16-16x/ckpt/R_ent5_off23/models/model_puffer_drive_006702.pt",
+      "eval_model_path": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t3-f16-16x/ckpt/R_ent5_off23/models/model_puffer_drive_006702.pt",
+      "format_handling": "flat_state_dict_as_is",
+      "run_dir": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t3-f16-16x/ckpt/R_ent5_off23",
+      "rc": 0,
+      "log_path": "artifacts/render-CHAMP16/logs/CHAMP16_R16x_clean_n8.log",
+      "csv_path": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/render-CHAMP16/CHAMP16_R16x/carla_render/clean_n8/episode_metrics.csv",
+      "num_scenarios": 8,
+      "num_episodes": 8,
+      "overrides": [
+        "load_model_path=/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t3-f16-16x/ckpt/R_ent5_off23/models/model_puffer_drive_006702.pt",
+        "eval.num_scenarios=8",
+        "eval.output_dir_name=/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/render-CHAMP16/CHAMP16_R16x",
+        "eval.output_subdir=clean_n8",
+        "vec.num_envs=8",
+        "env.hazard_enable=false",
+        "env.cosim_partner_slots=0",
+        "train.device=cpu",
+        "train.compile=false"
+      ],
+      "face": {
+        "cosim_partner_slots": 0,
+        "overrides": "env.hazard_enable=false + env.cosim_partner_slots=0 （压回 checkpoint config env 训练时带入的 hazard 面）"
+      },
+      "repro_cmd": "PYTHONPATH=$PWD PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True .venv/bin/python -m pufferlib.pufferl eval puffer_drive carla_render load_model_path=/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t3-f16-16x/ckpt/R_ent5_off23/models/model_puffer_drive_006702.pt eval.num_scenarios=8 eval.output_dir_name=/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/render-CHAMP16/CHAMP16_R16x eval.output_subdir=clean_n8 vec.num_envs=8 env.hazard_enable=false env.cosim_partner_slots=0 train.device=cpu train.compile=false"
+    }
+  ],
+  "comparison": {
+    "episode_return": {
+      "CHAMP16_R16x": 0.8992670886218548
+    },
+    "collision_rate": {
+      "CHAMP16_R16x": 0.112760822288692
+    },
+    "at_fault_collision_rate": {
+      "CHAMP16_R16x": 0.05306927883066237
+    },
+    "offroad_rate": {
+      "CHAMP16_R16x": 0.1123654586263001
+    },
+    "red_light_violation_rate": {
+      "CHAMP16_R16x": 0.053726715967059135
+    },
+    "stop_sign_violation_rate": {
+      "CHAMP16_R16x": 0.09171322896145284
+    },
+    "num_goals_reached": {
+      "CHAMP16_R16x": 1.195787239819765
+    },
+    "progress_ratio": {
+      "CHAMP16_R16x": 0.353666216135025
+    },
+    "making_progress_rate": {
+      "CHAMP16_R16x": 0.5863861367106438
+    },
+    "comfort_score": {
+      "CHAMP16_R16x": 0.8566762879490852
+    },
+    "dnf_rate": {
+      "CHAMP16_R16x": 0.25594734214246273
+    },
+    "score": {
+      "CHAMP16_R16x": 0.19114816072396934
+    },
+    "puffer_score": {
+      "CHAMP16_R16x": 0.17046195385046303
+    },
+    "n": {
+      "CHAMP16_R16x": 611.0
+    },
+    "spawn_failed": {
+      "CHAMP16_R16x": 0.0009765625
+    },
+    "spawn_reject_collision": {
+      "CHAMP16_R16x": 0.3898662901483476
+    },
+    "spawn_reject_offroad": {
+      "CHAMP16_R16x": 0.4674224629998207
+    },
+    "spawn_reject_stop_line": {
+      "CHAMP16_R16x": 0.008946659043431282
+    },
+    "spawn_reject_empty_cell": {
+      "CHAMP16_R16x": 0.0
+    },
+    "spawn_failed_goal": {
+      "CHAMP16_R16x": 0.0
+    },
+    "stopped_at_reset": {
+      "CHAMP16_R16x": 0.0
+    },
+    "early_reset_short": {
+      "CHAMP16_R16x": 0.0
+    },
+    "episode_length": {
+      "CHAMP16_R16x": 899.875
+    },
+    "comfort_violation_count": {
+      "CHAMP16_R16x": 0.01041626080404967
+    },
+    "velocity_progress_sum": {
+      "CHAMP16_R16x": 0.4426292683929205
+    },
+    "lane_center_rate": {
+      "CHAMP16_R16x": 0.36564771458506584
+    },
+    "avg_speed_per_agent": {
+      "CHAMP16_R16x": 3.536664068698883
+    },
+    "avg_distance_per_infraction": {
+      "CHAMP16_R16x": 3079.298189829631
+    },
+    "reward_components/collision": {
+      "CHAMP16_R16x": -0.13814877765253186
+    },
+    "reward_components/offroad": {
+      "CHAMP16_R16x": -0.2998912767507136
+    },
+    "reward_components/red_light": {
+      "CHAMP16_R16x": -0.018653599006938748
+    },
+    "reward_components/stop_sign": {
+      "CHAMP16_R16x": -0.029718598758336157
+    },
+    "reward_components/goal": {
+      "CHAMP16_R16x": 1.1861729621887207
+    },
+    "reward_components/lane_align": {
+      "CHAMP16_R16x": -0.06816999253351241
+    },
+    "reward_components/lane_center": {
+      "CHAMP16_R16x": -0.5299833249300718
+    },
+    "reward_components/comfort": {
+      "CHAMP16_R16x": -0.17115227389149368
+    },
+    "reward_components/velocity": {
+      "CHAMP16_R16x": 0.3407126795500517
+    },
+    "reward_components/timestep": {
+      "CHAMP16_R16x": -0.005237388322711922
+    },
+    "reward_components/reverse": {
+      "CHAMP16_R16x": -0.03451337027945556
+    },
+    "reward_components/overspeed": {
+      "CHAMP16_R16x": -0.129784997086972
+    },
+    "reward_components/progress": {
+      "CHAMP16_R16x": 0.7976352609694004
+    },
+    "reward_components/ade": {
+      "CHAMP16_R16x": 0.0
+    },
+    "driving_direction_score": {
+      "CHAMP16_R16x": 0.6936875730752945
+    },
+    "speed_limit_compliance": {
+      "CHAMP16_R16x": 0.9404051825404167
+    },
+    "multi_lane_time": {
+      "CHAMP16_R16x": 45.80400747060776
+    },
+    "multi_lane_score": {
+      "CHAMP16_R16x": 0.189198279986158
+    },
+    "active_agent_count": {
+      "CHAMP16_R16x": 83.75
+    },
+    "episode_timestep": {
+      "CHAMP16_R16x": 899.875
+    },
+    "has_replay": {
+      "CHAMP16_R16x": 1.0
+    },
+    "agents_per_batch": {
+      "CHAMP16_R16x": 2048.0
+    },
+    "total_distance_travelled": {
+      "CHAMP16_R16x": 511163.49951171875
+    },
+    "total_infractions": {
+      "CHAMP16_R16x": 166.0
+    },
+    "distance_per_agent": {
+      "CHAMP16_R16x": 836.601472195939
+    },
+    "infractions_per_agent": {
+      "CHAMP16_R16x": 0.27168576104746317
+    }
+  }
+}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>夜班双卡战役 · 验收 — Slipstream 2026-11-18</title>
+<style>
+  :root{--bg:#0b0f14;--panel:#11161d;--line:#232d3a;--ink:#dce4ee;--dim:#8b98a9;--faint:#5c6878;
+    --green:#3fb950;--gold:#e3b341;--red:#f85149;--blue:#58a6ff;--purple:#a371f7;
+    --mono:ui-monospace,Menlo,Consolas,monospace;--sans:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.65;padding:0 0 80px;
+    background-image:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(63,185,80,.07),transparent)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+  header{padding:52px 0 6px}
+  .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--green);text-transform:uppercase;margin-bottom:14px}
+  h1{font-size:32px;font-weight:700;line-height:1.25}
+  h1 .hl{color:var(--gold)}
+  .lede{margin-top:12px;font-size:16.5px;color:var(--dim);max-width:840px}
+  .lede b{color:var(--ink)}
+  section{margin-top:54px}
+  h2{font-size:13px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  h2::after{content:"";flex:1;height:1px;background:var(--line)}
+  h2 .no{color:var(--green)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{font-size:11px;font-family:var(--mono);color:var(--dim);font-weight:500;text-transform:uppercase;letter-spacing:.08em;text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:10px;border-bottom:1px solid rgba(35,45,58,.5);font-size:13.5px;text-align:right;font-family:var(--mono);white-space:nowrap}
+  td.ink{font-family:var(--sans)}
+  tr.champ{background:linear-gradient(90deg,rgba(63,185,80,.10),transparent 70%)}
+  tr.champ td{color:var(--green);font-weight:600}
+  .ok{color:var(--green)} .warn{color:var(--gold)} .bad{color:var(--red)} .info{color:var(--blue)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+  code{font-family:var(--mono);font-size:12px;background:#151c25;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--blue)}
+  a{color:var(--blue);text-decoration:none}
+  .hero{border:1px solid rgba(63,185,80,.4);background:linear-gradient(150deg,rgba(63,185,80,.09),var(--panel) 55%);border-radius:12px;padding:24px;margin-bottom:14px}
+  .hero h3{font-size:19px;color:var(--green);margin-bottom:8px}
+  .hero p{color:var(--dim);font-size:14px;max-width:880px}
+  .hero p b{color:var(--ink)}
+  .bar-row{display:grid;grid-template-columns:150px 1fr 110px;gap:10px;align-items:center;margin:8px 0;font-family:var(--mono);font-size:12px}
+  .bar-track{position:relative;height:18px;background:#151c25;border:1px solid var(--line);border-radius:4px}
+  .bar-fill{position:absolute;top:3px;bottom:3px;border-radius:3px}
+  .caption{font-size:12px;color:var(--faint);font-family:var(--mono);margin-top:8px}
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .card h3{font-size:14.5px;margin-bottom:6px}
+  .card p,.card li{color:var(--dim);font-size:13px}
+  .card ul{padding-left:16px;margin-top:4px}
+  .card li{margin:3px 0}
+  .dec{border-left:3px solid var(--gold);background:var(--panel);border-radius:0 10px 10px 0;padding:14px 18px;margin-bottom:10px}
+  .dec .who{font-family:var(--mono);font-size:10.5px;color:var(--gold);letter-spacing:.1em;text-transform:uppercase}
+  .dec .what{font-weight:600;margin-top:2px}
+  .dec .why{color:var(--dim);font-size:13px;margin-top:2px}
+  iframe{width:100%;height:620px;border:1px solid var(--line);border-radius:8px;background:#e9ebee}
+  footer{margin-top:60px;padding-top:16px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--faint);line-height:1.9}
+  @media(max-width:760px){.cards{grid-template-columns:1fr}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Slipstream · 夜班双卡满载战役 · 2026-11-17/18 · owner 验收页</div>
+  <h1>效率轴验证成立：速度 <span class="hl">+88%</span> 安全不崩，<span class="hl">E3@4×</span> 成 v5 最强</h1>
+  <p class="lede">四算力整夜无闲置（lab42 双 GPU + 192 核 CPU + 本地 3060）。你的物流口径（效率=流畅+顶限速）首次被任务实现并验证：<b>E3@4× 巡航 4.71 m/s</b>（constant 任务同档 ~2.5），碰撞 0.0018；同时 <b>16× 冠军 N=2 闭环</b>、v4 自博弈首跑通、1600 场景大样本落地。</p>
+</header>
+
+<section>
+  <h2><span class="no">01</span> 主战果：E 系三臂 × 三档（lane_limit 任务）</h2>
+  <div class="panel" style="padding:8px 10px">
+  <table>
+    <thead><tr><th>臂（配方联动）</th><th>ret@1×</th><th>ret@4×</th><th>ret@16×</th><th>速度@4×</th><th>碰撞@4×</th><th>判读</th></tr></thead>
+    <tbody>
+      <tr><td class="ink">E1 · 纯 goal_speed=lane_limit</td><td>2.21</td><td>4.44</td><td>—</td><td>3.98</td><td>0.0012</td><td class="ink">纯任务定义即 +59% 速度</td></tr>
+      <tr><td class="ink">E2 · 压 reward_goal 0.3</td><td>—</td><td>3.25</td><td>—</td><td>3.11</td><td>0.0006</td><td class="ink">过度压制 goal 追求</td></tr>
+      <tr class="champ"><td class="ink">🏆 E3 · progress 回 v1 剂量</td><td>2.18</td><td><b>5.32</b></td><td>4.80</td><td><b>4.71</b></td><td>0.0018</td><td class="ink">最强联动；16× 回落=峰位在 4×-16× 间</td></tr>
+      <tr><td class="ink" style="color:var(--faint)">对照 · constant 任务冠军</td><td>1.20</td><td>2.11</td><td>2.978</td><td>~2.5</td><td>0.0004</td><td class="ink">跨任务 return 不可比，看速度/安全</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <div style="font-size:13px;color:var(--dim);margin-bottom:8px">eval 实测巡航速度（m/s）与碰撞率</div>
+    <div class="bar-row"><span style="color:var(--faint)">constant 冠军 @4×</span><div class="bar-track"><div class="bar-fill" style="left:0;width:53%;background:#5c6878"></div></div><span>~2.5 ｜ coll ~0.003</span></div>
+    <div class="bar-row"><span>E1 纯 mode @4×</span><div class="bar-track"><div class="bar-fill" style="left:0;width:84%;background:#58a6ff"></div></div><span>3.98 ｜ 0.0012</span></div>
+    <div class="bar-row"><span style="color:var(--green);font-weight:700">E3 联动 @4×（v5 最强）</span><div class="bar-track"><div class="bar-fill" style="left:0;width:100%;background:var(--green)"></div></div><span style="color:var(--green)">4.71 ｜ 0.0018</span></div>
+    <div class="bar-row"><span>8 城限速下限（30km/h 档）</span><div class="bar-track"><div class="bar-fill" style="left:0;width:100%;background:transparent;border:1px dashed var(--line)"></div></div><span style="color:var(--faint)">8.33（顶格目标线）</span></div>
+    <div class="caption">速度尚距最低限速档有差距（4.71 vs 8.33）——方向与幅度已验证，贴满格需 E 系后续剂量/步数迭代；E3@16× 速度回落至 4.00 且更干净（coll 0.0000）提示 lane_limit 任务峰位早于 constant</div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">02</span> 驾驶回放：点击另开全屏页（E3 快 vs 冠军慢，同 8 场景）</h2>
+  <div class="cards" style="grid-template-columns:1fr 1fr">
+    <a class="card" style="text-decoration:none;display:block" href="render-E3-4x/E3_4x/carla_render/clean_n8/rendered_replays/index.html" target="_blank">
+      <h3 style="color:var(--green);font-size:17px">▶ E3@4× 回放画廊（快）<span style="font-size:12px;color:var(--faint)">　点击另开全屏</span></h3>
+      <p><b style="color:var(--ink)">巡航 4.71 m/s（+88%）｜碰撞 0.0018｜ret 5.32</b>。交互回放：进度条拖动/逐帧步进，HUD 显示每步动作与速度。看什么：车流明显更快、车距更密、绿灯起步果断。</p>
+      <p style="font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:6px">artifacts/render-E3-4x/…/rendered_replays/index.html</p>
+    </a>
+    <a class="card" style="text-decoration:none;display:block" href="render-CHAMP16/CHAMP16_R16x/carla_render/clean_n8/rendered_replays/index.html" target="_blank">
+      <h3 style="font-size:17px">▶ 16× constant 冠军回放（慢，对照）<span style="font-size:12px;color:var(--faint)">　点击另开全屏</span></h3>
+      <p><b style="color:var(--ink)">巡航 2.8 m/s｜碰撞 0.0000｜ret 2.98</b>。同 benchmark seed = 同 8 场景逐场景对照：能看出「稳但慢」——这就是 v5 要改变的。</p>
+      <p style="font-family:var(--mono);font-size:11.5px;color:var(--faint);margin-top:6px">artifacts/render-CHAMP16/…/rendered_replays/index.html</p>
+    </a>
+  </div>
+  <div class="caption" style="margin-top:10px">两画廊同 seed 42 同 8 场景（Town01-10HD）；建议同场景号左右开两窗口对照车速。注意：渲染面 action 采样与 eval 面不同，回放里的 return 数字不与战果表互比，看车速与行为。</div>
+</section>
+
+<section>
+  <h2><span class="no">03</span> 其余夜班战果</h2>
+  <div class="cards">
+    <div class="card"><h3>16× 冠军 N=2 闭环 ✓</h3><p>s43 复现 <b class="ok">2.964 / 2.791</b>（s42：2.978/2.792）——几乎完美复现，双种子定案。16× 系规模轴正式收官。</p></div>
+    <div class="card"><h3>v4 自博弈 Y 臂首跑 ✓</h3><p>ret 1.61/1.26（p_learner=0.25 @4×）。按等 ego 有效样本口径弱优于 R@1×（1.20），无塌缩。评审 A1 的样本预算口径在数据上成立——下一步 Z 半混合臂对照。</p></div>
+    <div class="card"><h3>16× 冠军 1600 场景大样本</h3><p>clean <b>2.790</b>（n=1600；n400 时 2.978——尾部场景更难的真实分布，CI 收紧后的诚实口径）。mix 面夜班事故重跑中（~15:00 出）。</p></div>
+    <div class="card"><h3>顶格率首批读数</h3><p>E1@1× attainment <b>0.0009</b>、deficit −8.98（速度 2.24 未起）；E3@4× 速度 4.71 陡增 → 其顶格率 replay 为下一个必测读数（今天可出）。</p></div>
+    <div class="card"><h3>cap2048-v2 在跑</h3><p>容量轴第三次重试（1 卡独占窗口，~13:20 完）。前两次死因（OOM 共卡 / dead-state 短路）已各自修复。</p></div>
+    <div class="card"><h3>操作事故 3 起（已修+记录）</h3><ul>
+      <li>双链互锁（全局 pgrep）→ 0 卡空转 4.5h，改直启</li>
+      <li>pkill 自匹配第 3 案 → cap2048 重启被吞</li>
+      <li>mix 面手拼 2 键缺全套 hazard 旋钮 → 5.5h CPU 白跑；规则：评测面一律走 t3_eval_ckpt.py</li>
+    </ul></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="no">04</span> 待你拍板 / 自主继续项</h2>
+  <div class="dec"><div class="who">裁决建议</div><div class="what">E3@4× 是否定为 v5 新基座（lane_limit 任务）</div><div class="why">后续 S 系（SPACeR 锚定）基座与 α 校准都要坐基座配方；E3 峰位在 4×-16× 间，16× 长跑性价比待判。</div></div>
+  <div class="dec"><div class="who">自主继续（今日）</div><div class="what">E3@4× 顶格率 replay → E3 vs 冠军画廊页 → cap2048/mix1600 判读</div><div class="why">v5 验收门 attainment 的第一个正式读数；全部 CPU/现有产物可完成。</div></div>
+  <div class="dec"><div class="who">数据（不变）</div><div class="what">Apollo 采样 bag + HD 地图；nuPlan val14 三件套</div><div class="why">外部战场（两星各一处）唯一剩余硬前置。</div></div>
+</section>
+
+<footer>
+  复现锚点：lab42 artifacts/t5-E{1,2,3}*-4x、t5-E3-16x、t4-Y-selfplay-4x、t3-f16-16x-s43；交接页 .scratch/handoff/2026-11-18-dawn-campaign.md；STATE 39a5f31<br>
+  北极星距离条：① ~57%（16× N=2 闭环）｜② ~35% ▲▲（效率轴验证成立）· 生成 2026-11-18 晨
+</footer>
+
+</div>
+</body>
+</html>

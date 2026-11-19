@@ -1201,7 +1201,7 @@ def _render_interactive_replay_payload(compressed_payload, filename):
             <button id="btnPlay" class="btn icon" onclick="toggle()"></button>
             <span class="mono step-counter"><span id="stepNow">0</span><span class="dim"> / </span><span id="stepTotal">0</span></span>
             <input id="sld" type="range" min="0" value="0" step="1">
-            <select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1">1x</option><option value="2">2x</option><option value="4" selected>4x</option><option value="8">8x</option><option value="16">16x</option></select>
+            <span style="font-size:11px;color:#888">图例：<span style="color:#e2545a">■ 实心=策略实车</span>　<span style="color:#8a2f33;border:1px dashed #8a2f33;padding:0 4px">虚线框=log/安全员参考(ghost)</span></span>　<select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
             <input type="number" id="agentSearch" placeholder="agent id" onkeydown="if(event.key==='Enter') searchAgent()">
         </div>
         <div id="view-bar" class="panel">
@@ -1239,7 +1239,7 @@ __PAYLOAD_CHUNKS__
         const c = document.getElementById('c'), ctx = c.getContext('2d');
         const obsC = document.getElementById('obs-canvas'), obsCtx = obsC.getContext('2d');
         const dpr = window.devicePixelRatio || 1;
-        let step = 0, play = false, speed = 4, lastTick = 0;
+        let step = 0, play = false, speed = 1, lastTick = 0;
         let cam = {x:0,y:0,z:5,drag:false,lx:0,ly:0,cz:0,yaw:0,pitch:0,zx:1};
         let viewMode = '2d', rotateMode = false, dragMode = null, lastTarget = null, mapLayer = null, mapLayerKey = '', mapZMean = 0, RP = 2, roadRangesById = new Map();
         const FOV_DEG = 50, NEAR_FRACTION = 0.05, MAX_PITCH = 80 * Math.PI / 180, DEFAULT_PITCH = 55 * Math.PI / 180, ORBIT_RAD_PER_PX = 0.008, KEY_ROTATE_STEP = 5 * Math.PI / 180, AGENT_PICK_PX = 18;

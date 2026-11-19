@@ -1546,10 +1546,14 @@ self.onmessage = async event => {
         function drawRoute() {
             if (!showRoute) return;
             if (routePaths.length === 0 && C.route_f32 && H.route_lengths) buildGhostPaths();  // lazy: first paint may precede any ghost event
-            ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = .55; ctx.setLineDash([]);
+            // visibility boost: wide translucent glow under a solid core (world-meter units)
+            ctx.setLineDash([]);
+            ctx.strokeStyle = 'rgba(46,204,113,.35)'; ctx.lineWidth = 3.0;
+            for (const p of routePaths) ctx.stroke(p);
+            ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 1.2;
             for (const p of routePaths) ctx.stroke(p);
             if (H.route_goals) { for (const g of H.route_goals) { if (!g[0] && !g[1]) continue;
-                ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(g[0], g[1], .8, 0, 2*Math.PI); ctx.fill();
+                ctx.fillStyle = 'rgba(46,204,113,.35)'; ctx.beginPath(); ctx.arc(g[0], g[1], 4.0, 0, 2*Math.PI); ctx.fill(); ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(g[0], g[1], 2.0, 0, 2*Math.PI); ctx.fill();
                 ctx.font = '.9px sans-serif'; ctx.fillText('goal', g[0]+1.2, g[1]); } }
         }
         function drawGhosts(f) {
@@ -1993,7 +1997,7 @@ self.onmessage = async event => {
             zx.textContent = cam.zx + 'x';
             hint.textContent = is3D() ? `tilt ${deg(cam.pitch)}° yaw ${deg(cam.yaw)}° · rotate: right/middle-drag, R+drag or Q/E W/S · T top · V 2D` : 'V or right-drag: 3D';
         }
-        function draw(force=false) { drawRoute();
+        function draw(force=false) {
             if(!H) return;
             const f = Math.max(0, Math.min(frameMax(), Math.floor(step)));
             if(!force && f === lastDrawn) return;
@@ -2009,6 +2013,7 @@ self.onmessage = async event => {
             for(const a of getFrameAgents(f)){ ctx.save(); ctx.translate(a.x,a.y); ctx.rotate(a.h); drawAgentBody(a, darkMode?'#fff':'#111'); drawPerturbationOutlines(a); drawCollisionFootprint(a, f, darkMode?'#fff':'#111'); ctx.restore(); ctx.save(); ctx.translate(a.x,a.y); if(isEgoCam && target) ctx.rotate(-Math.PI/2 + target.h); else ctx.scale(1,-1); ctx.fillStyle=colors.text; ctx.font='600 '+(14/cam.z)+'px system-ui'; ctx.textAlign='center'; ctx.fillText(a.id,0,(isEgoCam && target)?a.w/2+.5:-a.w/2-.5); ctx.restore(); if(a.id === followedId){ ctx.save(); ctx.translate(a.x,a.y); ctx.strokeStyle=colors.accent; ctx.lineWidth=3/cam.z; ctx.beginPath(); ctx.arc(0,0,Math.max(a.l,a.w)*1.2,0,7); ctx.stroke(); ctx.restore(); } }
             for(let i=0;i<H.traffic_static_count;i++){ const t=trafficAt(f,i); if(!t) continue; const sl=t.stop_line; ctx.lineCap='butt'; if(t.type === 1){ ctx.strokeStyle=trafficColor(t); ctx.lineWidth=Math.min(1.5,3/cam.z); } else { ctx.strokeStyle=t.type === 2 ? '#ff0000' : '#ffd700'; ctx.lineWidth=Math.min(1.2,2.5/cam.z); ctx.setLineDash([6/cam.z,4/cam.z]); } ctx.beginPath(); ctx.moveTo(sl[0],sl[1]); ctx.lineTo(sl[3],sl[4]); ctx.stroke(); ctx.setLineDash([]); }
             if(target){ for(const g of selectedGoals(f,target)){ ctx.strokeStyle='#38bdf8'; ctx.fillStyle='rgba(56,189,248,.22)'; ctx.lineWidth=Math.max(.25,2.5/cam.z); ctx.beginPath(); ctx.arc(g.x,g.y,g.radius,0,7); ctx.fill(); ctx.stroke(); } }
+            drawRoute();  // top layer, inside the world transform (previous position drew in raw screen coords)
             ctx.restore(); lastDrawn = f;
         }
         function toggle(){ play=!play; lastTick=performance.now(); updateBtn(); if(play) requestAnimationFrame(loop); }

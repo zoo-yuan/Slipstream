@@ -1439,7 +1439,14 @@ self.onmessage = async event => {
             // Top-down sprites in agent frame (+x forward, rear at -l/2). Detail only when zoomed in enough to see it.
             const l = a.l, w = a.w, detail = cam.z > 2.2;
             ctx.strokeStyle = outline; ctx.lineWidth = .08;
-            if (a.type === 2) { ctx.fillStyle = a.c; ctx.beginPath(); ctx.arc(0, 0, Math.max(w, 0.7) / 2, 0, 7); ctx.fill(); ctx.stroke(); return; }
+            if (a.type === 2) { // pedestrian: circle + head dot
+                ctx.fillStyle = a.c; ctx.beginPath(); ctx.arc(0, 0, Math.max(w, 0.7) / 2, 0, 7); ctx.fill(); ctx.stroke();
+                if (detail) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(l*0.12, 0, Math.max(w,0.7)*0.18, 0, 7); ctx.fill(); }
+                return; }
+            if (a.type === 3) { // cyclist: narrow elongated body + wheel stripes
+                ctx.fillStyle = a.c; rr(-l/2, -w/2, l, w, Math.min(w,l)*0.3); ctx.fill(); ctx.stroke();
+                ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = .05;
+                ctx.beginPath(); ctx.moveTo(-l*0.3, -w/2); ctx.lineTo(-l*0.3, w/2); ctx.moveTo(l*0.3, -w/2); ctx.lineTo(l*0.3, w/2); ctx.stroke(); return; }
             const rad = Math.min(w*0.30, l*0.10), GLASS = 'rgba(28,40,56,.60)', LITE = 'rgba(255,255,255,.18)';
             ctx.fillStyle = a.c;
             rr(-l/2, -w/2, l, w, rad); ctx.fill(); ctx.stroke();

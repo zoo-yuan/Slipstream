@@ -1229,7 +1229,7 @@ def _render_interactive_replay_payload(compressed_payload, filename):
             <button id="btnPlay" class="btn icon" onclick="toggle()"></button>
             <span class="mono step-counter"><span id="stepNow">0</span><span class="dim"> / </span><span id="stepTotal">0</span></span>
             <input id="sld" type="range" min="0" value="0" step="1">
-            <span style="font-size:11px;color:#888">图例：<span style="color:#681D00">■</span><b style="color:#681D00">深棕红实心=策略实车</b>（ego）　<span style="color:#ff0000;border:1px dashed #ff0000;padding:0 4px">鲜红虚线框=安全员ghost</span>（log 参考，<b>G 键开关</b>）　<span style="color:#2ecc71">— 绿线=导航route+goal</span>（<b>N 键开关</b>）——两框分开距离=策略 vs 人类分歧</span>　<select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
+            <span id="route-selfcheck" style="font-size:11px;color:#2ecc71"></span> <span style="font-size:11px;color:#888">图例：<span style="color:#681D00">■</span><b style="color:#681D00">深棕红实心=策略实车</b>（ego）　<span style="color:#ff0000;border:1px dashed #ff0000;padding:0 4px">鲜红虚线框=安全员ghost</span>（log 参考，<b>G 键开关</b>）　<span style="color:#2ecc71">— 绿线=导航route+goal</span>（<b>N 键开关</b>）——两框分开距离=策略 vs 人类分歧</span>　<select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
             <input type="number" id="agentSearch" placeholder="agent id" onkeydown="if(event.key==='Enter') searchAgent()">
         </div>
         <div id="view-bar" class="panel">
@@ -1541,12 +1541,15 @@ self.onmessage = async event => {
         }
         function drawRoute() {
             if (!showRoute) return;
+            if (routePaths.length === 0 && C.route_f32 && H.route_lengths) buildGhostPaths();  // lazy: first paint may precede any ghost event
             ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = .55; ctx.setLineDash([]);
             for (const p of routePaths) ctx.stroke(p);
             if (H.route_goals) { for (const g of H.route_goals) { if (!g[0] && !g[1]) continue; const s2 = projPoint(g); if (!s2) continue;
                 ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(s2[0], s2[1], .8, 0, 2*Math.PI); ctx.fill();
                 ctx.font = '.9px sans-serif'; ctx.fillText('goal', s2[0]+1.2, s2[1]); } }
         }
+            const sc = document.getElementById('route-selfcheck');
+            if (sc) sc.textContent = 'ROUTE_PATHS=' + routePaths.length + ' ROUTE_PTS=' + (H.route_lengths||[]).join(',');
         function drawGhosts(f) {
             if (!showGhost || !C.ghost_f32) return;
             const N = H.chunks.ghost_f32.shape[1];

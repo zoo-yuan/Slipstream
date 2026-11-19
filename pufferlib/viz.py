@@ -1529,7 +1529,11 @@ self.onmessage = async event => {
                 let off = 0;
                 for (const L of H.route_lengths) {
                     if (L > 1) { const p = new Path2D();
-                        for (let i = 0; i < L; i++) { const b = (off + i) * 2; const s2 = projPoint([C.route_f32[b], C.route_f32[b+1]]); if (!s2) continue; if (i === 0) p.moveTo(s2[0], s2[1]); else p.lineTo(s2[0], s2[1]); }
+                        // WORLD coordinates (same frame as drawGhosts' ctx.translate):
+                        // projPoint() takes road-point INDICES, not [x,y] -- the previous
+                        // call produced NaN and silently emptied every path.
+                        for (let i = 0; i < L; i++) { const b = (off + i) * 2;
+                            if (i === 0) p.moveTo(C.route_f32[b], C.route_f32[b+1]); else p.lineTo(C.route_f32[b], C.route_f32[b+1]); }
                         routePaths.push(p); }
                     off += L;
                 }
@@ -1544,9 +1548,9 @@ self.onmessage = async event => {
             if (routePaths.length === 0 && C.route_f32 && H.route_lengths) buildGhostPaths();  // lazy: first paint may precede any ghost event
             ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = .55; ctx.setLineDash([]);
             for (const p of routePaths) ctx.stroke(p);
-            if (H.route_goals) { for (const g of H.route_goals) { if (!g[0] && !g[1]) continue; const s2 = projPoint(g); if (!s2) continue;
-                ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(s2[0], s2[1], .8, 0, 2*Math.PI); ctx.fill();
-                ctx.font = '.9px sans-serif'; ctx.fillText('goal', s2[0]+1.2, s2[1]); } }
+            if (H.route_goals) { for (const g of H.route_goals) { if (!g[0] && !g[1]) continue;
+                ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(g[0], g[1], .8, 0, 2*Math.PI); ctx.fill();
+                ctx.font = '.9px sans-serif'; ctx.fillText('goal', g[0]+1.2, g[1]); } }
         }
         function drawGhosts(f) {
             if (!showGhost || !C.ghost_f32) return;

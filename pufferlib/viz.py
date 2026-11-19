@@ -1008,33 +1008,6 @@ def encode_interactive_replay(scenario, replay):
         ghost[:n, slot, 4] = np.where(lv[window] == 0, 0.0, width) if lv.shape[0] >= init_step + n else width
     chunks["ghost_f32"] = ghost
 
-    # Route/navigation lines: per active agent, the lane-index route -> road polylines,
-    # so missing/degenerate navigation is VISIBLE in the viewer (owner request 2026-11-19).
-    road_elems = scenario.get("road_elements", []) or []
-    route_pts = []
-    route_lengths = []
-    route_goals = []
-    agents_meta = scenario.get("agents", []) or []
-    act_ids = scenario.get("active_agent_indices", []) or []
-    for slot in range(int(replay["raw_action"].shape[1])):
-        if slot >= len(act_ids) or act_ids[slot] >= len(agents_meta):
-            route_lengths.append(0); route_goals.append((0.0, 0.0)); continue
-        a = agents_meta[act_ids[slot]]
-        pts = 0
-        g = a.get("goal") or (0.0, 0.0, 0.0)
-        route_goals.append((float(g[0]), float(g[1])))
-        for r_idx in a.get("route", []) or []:
-            r_idx = int(r_idx)
-            if 0 <= r_idx < len(road_elems) and isinstance(road_elems[r_idx], dict):
-                xs = road_elems[r_idx].get("x") or []
-                ys = road_elems[r_idx].get("y") or []
-                for i in range(min(len(xs), len(ys))):
-                    route_pts.append((float(xs[i]), float(ys[i]))); pts += 1
-        route_lengths.append(pts)
-    chunks["route_f32"] = np.asarray(route_pts or [(0.0, 0.0)], dtype=np.float32).reshape(-1, 2)
-    metadata["route_lengths"] = route_lengths
-    metadata["route_goals"] = route_goals
-
     metadata = {
         "map_name": scenario.get("map_name", "Unknown"),
         "scenario_id": scenario.get("scenario_id", "Unknown"),
@@ -1228,7 +1201,7 @@ def _render_interactive_replay_payload(compressed_payload, filename):
             <button id="btnPlay" class="btn icon" onclick="toggle()"></button>
             <span class="mono step-counter"><span id="stepNow">0</span><span class="dim"> / </span><span id="stepTotal">0</span></span>
             <input id="sld" type="range" min="0" value="0" step="1">
-            <span style="font-size:11px;color:#888">图例：<span style="color:#681D00">■</span><b style="color:#681D00">深棕红实心=策略实车</b>（ego）　<span style="color:#ff0000;border:1px dashed #ff0000;padding:0 4px">鲜红虚线框=安全员ghost</span>（log 参考，<b>G 键开关</b>）　<span style="color:#2ecc71">— 绿线=导航 route/goal</span>（<b>N 键开关</b>）——两框分开距离=策略 vs 人类分歧</span>　<select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
+            <span style="font-size:11px;color:#888">图例：<span style="color:#681D00">■</span><b style="color:#681D00">深棕红实心=策略实车</b>（ego）　<span style="color:#ff0000;border:1px dashed #ff0000;padding:0 4px">鲜红虚线框=安全员ghost</span>（log 参考，<b>G 键开关</b>）——两框分开距离=策略 vs 人类分歧</span>　<select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
             <input type="number" id="agentSearch" placeholder="agent id" onkeydown="if(event.key==='Enter') searchAgent()">
         </div>
         <div id="view-bar" class="panel">
@@ -1270,7 +1243,7 @@ __PAYLOAD_CHUNKS__
         let cam = {x:0,y:0,z:5,drag:false,lx:0,ly:0,cz:0,yaw:0,pitch:0,zx:1};
         let viewMode = '2d', rotateMode = false, dragMode = null, lastTarget = null, mapLayer = null, mapLayerKey = '', mapZMean = 0, RP = 2, roadRangesById = new Map();
         const FOV_DEG = 50, NEAR_FRACTION = 0.05, MAX_PITCH = 80 * Math.PI / 180, DEFAULT_PITCH = 55 * Math.PI / 180, ORBIT_RAD_PER_PX = 0.008, KEY_ROTATE_STEP = 5 * Math.PI / 180, AGENT_PICK_PX = 18;
-        let followedId = null, isEgoCam = false, darkMode = false, showGhost = false, ghostPaths = [], showRoute = true, routePaths = [];
+        let followedId = null, isEgoCam = false, darkMode = false, showGhost = false, ghostPaths = [];
         const OBS_ZOOM_DEFAULT = 2.2, OBS_ZOOM_MIN = .45, OBS_ZOOM_MAX = 8;
         let obsZoom = OBS_ZOOM_DEFAULT, obsExpanded = false, obsMode = 2, obsShowLimits = true;
         let expertAgentIndices = new Set();
@@ -1523,28 +1496,10 @@ self.onmessage = async event => {
         }
         function getFrameAgents(frame) { const out = []; for (let i=0;i<H.agent_cap;i++) { const a = agentAt(frame, i); if (a) out.push(a); } return out; }
         function buildGhostPaths() {
-            routePaths = [];
-            if (C.route_f32 && H.route_lengths) {
-                let off = 0;
-                for (const L of H.route_lengths) {
-                    if (L > 1) { const p = new Path2D();
-                        for (let i = 0; i < L; i++) { const b = (off + i) * 2; const s = projPoint([C.route_f32[b], C.route_f32[b+1]]); if (!s) continue; if (i === 0) p.moveTo(s[0], s[1]); else p.lineTo(s[0], s[1]); }
-                        routePaths.push(p); }
-                    off += L;
-                }
-            }
             ghostPaths = [];
             if (!C.ghost_f32) return;
             const N = H.chunks.ghost_f32.shape[1];
             for (let j=0;j<N;j++) { const p = new Path2D(); let started = false; for (let f=0; f<H.frames; f++) { const b=(f*N+j)*5; if (C.ghost_f32[b+4] <= 0) { started = false; continue; } if (started) p.lineTo(C.ghost_f32[b], C.ghost_f32[b+1]); else p.moveTo(C.ghost_f32[b], C.ghost_f32[b+1]); started = true; } ghostPaths.push(p); }
-        }
-        function drawRoute() {
-            if (!showRoute) return;
-            ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = .55; ctx.setLineDash([]);
-            for (const p of routePaths) ctx.stroke(p);
-            if (H.route_goals) { for (const g of H.route_goals) { if (!g[0] && !g[1]) continue; const s = projPoint(g); if (!s) continue;
-                ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(s[0], s[1], .8, 0, 2*Math.PI); ctx.fill();
-                ctx.font = '.9px sans-serif'; ctx.fillText('goal', s[0]+1.2, s[1]); } }
         }
         function drawGhosts(f) {
             if (!showGhost || !C.ghost_f32) return;
@@ -1581,7 +1536,7 @@ self.onmessage = async event => {
         function toggleObsLimits(e){ if(e) e.stopPropagation(); obsShowLimits=!obsShowLimits; document.getElementById('obsLimitBtn').classList.toggle('on', obsShowLimits); draw(true); }
         function toggleObsSize(e){ if(e) e.stopPropagation(); const p=document.getElementById('obs-container'), b=e ? e.currentTarget : null; obsExpanded=!obsExpanded; p.style.width=obsExpanded?'680px':'390px'; p.style.height=obsExpanded?'680px':'390px'; if(b) b.textContent=obsExpanded?'Collapse':'Expand'; resizeObsCanvas(); draw(true); }
         function searchAgent(){ const id=parseInt(document.getElementById('agentSearch').value); if(!isNaN(id)){ followedId=id; play=false; updateBtn(); draw(true); } }
-        document.addEventListener('keydown', e => { if(!H || e.target.tagName === 'INPUT') return; if(e.code === 'Space'){ toggle(); e.preventDefault(); } if(e.code === 'ArrowRight'){ play=false; updateBtn(); step=Math.min(step+1,frameMax()); draw(true); } if(e.code === 'ArrowLeft'){ play=false; updateBtn(); step=Math.max(step-1,0); draw(true); } if(e.code === 'Escape'){ followedId=null; isEgoCam=false; updateUI(); draw(true); } if(e.code === 'KeyG'){ showGhost=!showGhost; draw(true); } if(e.code === 'KeyN'){ showRoute=!showRoute; draw(true); } if(e.code === 'KeyV'){ toggleView(); } if(e.code === 'KeyR'){ toggleRotateMode(); } if(e.code === 'KeyT'){ topView(); } if(is3D() && (e.code === 'KeyQ' || e.code === 'KeyE')){ cam.yaw += (e.code === 'KeyQ' ? -1 : 1) * KEY_ROTATE_STEP; updateViewBar(); draw(true); } if(is3D() && (e.code === 'KeyW' || e.code === 'KeyS')){ cam.pitch = Math.max(0, Math.min(MAX_PITCH, cam.pitch + (e.code === 'KeyW' ? 1 : -1) * KEY_ROTATE_STEP)); updateViewBar(); draw(true); } });
+        document.addEventListener('keydown', e => { if(!H || e.target.tagName === 'INPUT') return; if(e.code === 'Space'){ toggle(); e.preventDefault(); } if(e.code === 'ArrowRight'){ play=false; updateBtn(); step=Math.min(step+1,frameMax()); draw(true); } if(e.code === 'ArrowLeft'){ play=false; updateBtn(); step=Math.max(step-1,0); draw(true); } if(e.code === 'Escape'){ followedId=null; isEgoCam=false; updateUI(); draw(true); } if(e.code === 'KeyG'){ showGhost=!showGhost; draw(true); } if(e.code === 'KeyV'){ toggleView(); } if(e.code === 'KeyR'){ toggleRotateMode(); } if(e.code === 'KeyT'){ topView(); } if(is3D() && (e.code === 'KeyQ' || e.code === 'KeyE')){ cam.yaw += (e.code === 'KeyQ' ? -1 : 1) * KEY_ROTATE_STEP; updateViewBar(); draw(true); } if(is3D() && (e.code === 'KeyW' || e.code === 'KeyS')){ cam.pitch = Math.max(0, Math.min(MAX_PITCH, cam.pitch + (e.code === 'KeyW' ? 1 : -1) * KEY_ROTATE_STEP)); updateViewBar(); draw(true); } });
         c.addEventListener('contextmenu', e => e.preventDefault());
         c.onwheel = e => { e.preventDefault(); const factor = Math.exp(-e.deltaY * .001); if (is3D()) { const r=c.getBoundingClientRect(), sx=e.clientX-r.left, sy=e.clientY-r.top; setProjection(lastTarget); const before = groundOffset(sx, sy); cam.z *= factor; const after = groundOffset(sx, sy); if (before && after && followedId === null) { cam.x += before[0]-after[0]; cam.y += before[1]-after[1]; } } else cam.z *= factor; draw(true); };
         c.onmousedown = e => { if(!H) return; const r=c.getBoundingClientRect(), sx=e.clientX-r.left, sy=e.clientY-r.top; const orbit = e.button === 1 || e.button === 2 || e.shiftKey || (rotateMode && e.button === 0); if (orbit) { e.preventDefault(); if (!is3D()) enter3D(); dragMode='orbit'; cam.drag=true; cam.lx=e.clientX; cam.ly=e.clientY; draw(true); return; } if (e.button !== 0) return; const hit = pickAgent(sx, sy); if(hit !== null){ followedId=hit; cam.drag=false; } else { followedId=null; isEgoCam=false; dragMode='pan'; cam.drag=true; cam.lx=e.clientX; cam.ly=e.clientY; if (is3D()) { setProjection(null); cam.g0 = groundOffset(sx, sy); cam.t0 = [cam.x, cam.y]; } } draw(true); };
@@ -1987,7 +1942,7 @@ self.onmessage = async event => {
             zx.textContent = cam.zx + 'x';
             hint.textContent = is3D() ? `tilt ${deg(cam.pitch)}° yaw ${deg(cam.yaw)}° · rotate: right/middle-drag, R+drag or Q/E W/S · T top · V 2D` : 'V or right-drag: 3D';
         }
-        function draw(force=false) { drawRoute();
+        function draw(force=false) {
             if(!H) return;
             const f = Math.max(0, Math.min(frameMax(), Math.floor(step)));
             if(!force && f === lastDrawn) return;

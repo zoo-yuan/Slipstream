@@ -1201,7 +1201,7 @@ def _render_interactive_replay_payload(compressed_payload, filename):
             <button id="btnPlay" class="btn icon" onclick="toggle()"></button>
             <span class="mono step-counter"><span id="stepNow">0</span><span class="dim"> / </span><span id="stepTotal">0</span></span>
             <input id="sld" type="range" min="0" value="0" step="1">
-            <span style="font-size:11px;color:#888">图例：<span style="color:#e2545a">■ 实心=策略实车</span>　<span style="color:#8a2f33;border:1px dashed #8a2f33;padding:0 4px">虚线框=log/安全员参考(ghost)</span></span>　<select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
+            <span style="font-size:11px;color:#888">图例：<span style="color:#681D00">■</span><b style="color:#681D00">深棕红实心=策略实车</b>（ego）　<span style="color:#ff0000;border:1px dashed #ff0000;padding:0 4px">鲜红虚线框=安全员ghost</span>（log 参考，<b>G 键开关</b>）——两框分开距离=策略 vs 人类分歧</span>　<select id="speedSel" onchange="changeSpeed()"><option value="0.25">0.25x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option><option value="16">16x</option></select>
             <input type="number" id="agentSearch" placeholder="agent id" onkeydown="if(event.key==='Enter') searchAgent()">
         </div>
         <div id="view-bar" class="panel">

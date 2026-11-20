@@ -36,7 +36,12 @@ from scripts.val14_build_city_bins import build_lane_graph, decimate_polyline  #
 from pufferlib.ocean.cosim import nuplan_bridge as nb
 from pufferlib.ocean.cosim.nuplan_bridge import LANE_SURFACE_STREET
 
-VEHICLE_TYPE = 0  # drive/datatypes.h agent type VEHICLE
+VEHICLE_TYPE = 0
+# Apollo PerceptionObstacle.type -> PufferDrive agent type (0 vehicle, 2 ped, 3 cyclist;
+# nuplan_bridge.py:38 comment pins this mapping). Static kinds (UNKNOWN_UNMOVABLE /
+# TRAFFICCONE / others) go to bin OBJECTS as MISC_UNKNOWN statics, not replayed agents.
+APOLLO_TYPE_TO_AGENT = {5: 0, 3: 2, 4: 3, 0: 0, 1: 0}
+APOLLO_TYPE_STATIC = {2, 6}  # UNKNOWN_UNMOVABLE, TRAFFICCONE; anything unmapped also static  # drive/datatypes.h agent type VEHICLE
 LANE_SPEED_LIMIT_MISSING = -1.0
 FALLBACK_LANE_WIDTH_M = 3.7
 STEP_S = 0.1
@@ -164,6 +169,7 @@ def associate_tracks(frames, max_dist_m=2.0, min_frames=3, max_miss=2):
                 tr["len"].append(o.get("len", 4.5))
                 tr["wid"].append(o.get("wid", 2.0))
                 tr["hgt"].append(o.get("hgt", 1.8))
+                tr.setdefault("types", []).append(int(o.get("type", 0)))
             else:
                 tr["miss"] += 1
                 if tr["miss"] > max_miss:
@@ -172,7 +178,7 @@ def associate_tracks(frames, max_dist_m=2.0, min_frames=3, max_miss=2):
             if k in used or o["x"] is None:
                 continue
             tracks.append({
-                "track_id": o["id"], "closed": False, "miss": 0,
+                "track_id": o["id"], "closed": False, "miss": 0, "types": [int(o.get("type", 0))],
                 "t": [t], "x": [o["x"]], "y": [o["y"]],
                 "heading": [o.get("theta", np.arctan2(o.get("vy", 0), o.get("vx", 1)))],
                 "vx": [o.get("vx", 0.0)], "vy": [o.get("vy", 0.0)],
@@ -256,9 +262,9 @@ def _grid_resample(t, values, t0, T):
 
 
 def _agent_entry(agent_id, cols, valid, T, route=(), route_gt_len=0, goal=(0, 0, 0),
-                 mark_as_expert=0):
+                 mark_as_expert=0, agent_type=VEHICLE_TYPE):
     return {
-        "id": agent_id, "type": VEHICLE_TYPE, "T": T,
+        "id": agent_id, "type": int(agent_type), "T": T,
         "cols": {
             "x": tuple(cols["x"]), "y": tuple(cols["y"]), "z": tuple(cols["z"]),
             "h": tuple(cols["h"]), "vx": tuple(cols["vx"]), "vy": tuple(cols["vy"]),
@@ -342,6 +348,7 @@ def write_scenario_bin(elements, bag, ego_stream, object_streams, out_path, orig
                            route_gt_len=max(1, len(route)), goal=goal,
                            mark_as_expert=1)]
 
+    static_objects = []
     for k, track in enumerate(object_streams, start=1):
         tt = np.asarray(track["t"], dtype=np.float64)
         span_T = T
@@ -357,7 +364,21 @@ def write_scenario_bin(elements, bag, ego_stream, object_streams, out_path, orig
              "hgt": np.asarray(track.get("hgt", np.full(len(track["t"]), 1.8)))},
             t0, span_T)
         cols["z"] = np.zeros(span_T)
-        agents.append(_agent_entry(k, cols, valid, span_T))
+        types = track.get("types") or [0]
+        majority = max(set(types), key=types.count)
+        if majority in APOLLO_TYPE_STATIC or majority not in APOLLO_TYPE_TO_AGENT:
+            # Static obstacle (fence/cone/unmovable): bin OBJECTS, single pose, no replay.
+            import struct as _st
+            raw = _st.pack("<9f i",
+                           float(cols["x"][0]), float(cols["y"][0]), 0.0,
+                           float(cols["h"][0]) if cols.get("h") is not None else 0.0,
+                           0.0, 0.0,
+                           float(cols["len"][0]), float(cols["wid"][0]), float(cols["hgt"][0]),
+                           1)
+            static_objects.append({"id": 10000 + k, "type": 30, "T": 1, "raw": raw})
+        else:
+            agents.append(_agent_entry(len(agents), cols, valid, span_T,
+                                       agent_type=APOLLO_TYPE_TO_AGENT[majority]))
 
     roads = build_scenario_roads(elements, origin)
     lane_positions = _lane_element_indices(elements)
@@ -367,7 +388,7 @@ def write_scenario_bin(elements, bag, ego_stream, object_streams, out_path, orig
     import data_utils.mirror_map_bin as mbin
     data = {
         "agents": agents, "roads": roads, "traffic": [],
-        "objects": [],
+        "objects": static_objects,
         "lane_graph": {"n": len(lane_ids), "lane_ids": tuple(int(v) for v in lane_ids),
                        "distances": tuple(np.asarray(distances).ravel().tolist())},
         "scenario_id": f"apollo__{bag}"[:128].encode("utf-8").ljust(128, b"\0"),
@@ -520,7 +541,7 @@ def convert_one_bag(bag_path, elements, aoi, origin, out_path, vehicle_size):
     object_streams = [{"track_id": tr["track_id"], "t": tr["t"], "x": tr["x"],
                        "y": tr["y"], "heading": tr["heading"], "vx": tr["vx"],
                        "vy": tr["vy"], "len": tr["len"], "wid": tr["wid"],
-                       "hgt": tr["hgt"]} for tr in tracks]
+                       "hgt": tr["hgt"], "types": tr.get("types", [])} for tr in tracks]
     try:
         info = write_scenario_bin(elements, ego_stream=ego_stream,
                                   object_streams=object_streams,

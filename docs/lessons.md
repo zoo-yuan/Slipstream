@@ -32,3 +32,7 @@
 - **MAX_ENTITIES_PER_CELL=64 是训练语义不是防御参数**：512 放宽在本地+lab42 双双打破 smoke golden——截断一直在静默塑形 CARLA obs。整城 bin 的密度问题必须在 bin 生成侧解决（顶点抽稀+超帽丢 extras），内核常量不动。
 - **相对路径 ckpt 在 devkit 下必崩**（run_simulation 切 cwd 到 group 深处）：一切传入 hydra/planner 的路径先 readlink -f 归一化。
 - **批量 pip install over ssh 会挂**（单命令多包 600s+ 超时两次）：逐包+uv+清华镜像；GitHub 不可达时 api tarball 经本地代理下载再 scp（api.github.com 走代理可达，尾部大文件截断不影响源码包）。
+- **viz 类改动的交付门**：必须过 playwright 真浏览器截图 + 目标色像素计数两道门（snap chromium headless --screenshot 恒 9.6KB 空白不可信；「JS 源码串出现在 HTML」≠「运行时数据在」）。本轮 route 绿线五连环坑（zlib 打包层/多行锚静默失配/pyc 缓存回放/projPoint 索引误用/画在相机变换外）每环都缺一道门。
+- **多行文本 replace 必须 assert**（python str.replace 不命中即静默跳过——本轮连环失配的总根）：任何锚点替换后立即 `assert new in s`。
+- **三副本正源纪律**（worktree/主仓/lab42 直拷并存时）：改动落 worktree → 立即收编主仓 commit → lab42 只从主仓 scp；本轮「主仓无分流版覆盖 lab42 战斗版」事故即违反此序。
+- **bin agents 的 id 必须稠密连续**（id==idx 是 read_bin 硬断言）：过滤/分流后重编 `len(agents)`，背景从 1 起（ego=0）。

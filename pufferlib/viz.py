@@ -1,3 +1,4 @@
+from pathlib import Path
 """Bird's Eye View visualization for PufferDrive scenarios using Matplotlib."""
 
 import matplotlib.figure
@@ -2102,6 +2103,25 @@ def _inflate_replay_prefix(compressed, chunk_names):
     data_start = header_end + ((-header_end) % 4)
     chunk_end = data_start + max(chunk_meta[name]["offset"] + chunk_meta[name]["nbytes"] for name in chunk_names)
     return _inflate_through(decompressor, raw, chunk_end)
+
+
+def write_gallery_index(gallery_dir, title=None, extra_legend=""):
+    """Auto-(re)build index.html for a directory of replay HTML pages.
+    Kills the 'gallery 404 after re-render' class of failures."""
+    import html as _html
+    d = Path(gallery_dir)
+    pages = sorted(f for f in d.glob("*.html") if f.name != "index.html")
+    if not pages:
+        return 0
+    t = _html.escape(title or d.name)
+    rows = "\n".join(
+        f'<li><a href="{f.name}">{_html.escape(f.stem)}</a></li>' for f in pages
+    )
+    (d / "index.html").write_text(f"""<!DOCTYPE html><html lang="zh"><head><meta charset="UTF-8"><title>{t}</title>
+<style>body{{background:#0b0f14;color:#dce4ee;font-family:ui-monospace,monospace;max-width:900px;margin:40px auto;padding:0 20px}}
+a{{color:#58a6ff;text-decoration:none}}li{{padding:5px 0;border-bottom:1px solid #1a222c;font-size:13px}}</style></head>
+<body><h2>{t} · {len(pages)} replays</h2>{extra_legend}<ul>{rows}</ul></body></html>""")
+    return len(pages)
 
 
 def read_replay_zlib(replay_path, chunk_names=None):

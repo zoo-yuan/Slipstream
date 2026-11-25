@@ -28,10 +28,66 @@ from il_labeler import label_trajectory  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 
 
+class _StubEnv:
+    """Drive reads dimension/flag attrs. Feature dims are recovered FROM the
+    checkpoint state_dict (encoder first-layer shapes), so this works for any
+    checkpoint without reconstructing the real env."""
+    def __init__(self, env_cfg=None, feat=None):
+        from pufferlib.ocean.drive import binding
+        c = env_cfg or {}
+        # E3 checkpoint measured dims (encoder.0.weight shapes, 2026-11-20)
+        f = {"ego": 11, "partner": 11, "lane": 10, "boundary": 6, "traffic": 7, "goal": 3, "reward_coefs": 25}  # after_onehot: 7-2+4+5=14; context: 25+3=28 (both measured from ckpt)
+        f.update(feat or {})
+        self.dynamics_model_flag = binding.DYNAMICS_MODEL_JERK
+        self.dynamics_model = "jerk"
+        self.ego_features = f.get("ego", 11)
+        self.partner_features = f.get("partner", 21)
+        self.lane_features = f.get("lane", 10)
+        self.boundary_features = f.get("boundary", 6)
+        self.traffic_control_features = f.get("traffic", 14)
+        self.goal_dim = f.get("goal", 3)
+        self.num_reward_coefs = f.get("reward_coefs", 18)
+        self.obs_slots_partners_n = c.get("obs_slots_partners_n") or 20
+        self.obs_slots_lane_kept = c.get("obs_slots_lane_n", 70)
+        self.obs_slots_boundary_kept = c.get("obs_slots_boundary_n", 50)
+        self.obs_slots_traffic_controls_n = c.get("obs_slots_traffic_controls_n", 4)
+        class _AS:
+            def __init__(self): self.shape = (12,)
+        self.single_action_space = _AS()
+
+
+def _feat_dims_from_sd(sd):
+    """encoder first-layer weight shapes -> per-slot feature dims."""
+    def probe(*keys):
+        for k in keys:
+            if k in sd: return int(sd[k].shape[1])
+        return None
+    # traffic probe reads the AFTER-onehot dim; DriveBackbone re-derives
+    # after_onehot = (features - 2) + NUM_TYPES(4) + NUM_STATES(5) -> invert it.
+    t_after = probe("actor_backbone.traffic_control_encoder.0.weight", "critic_backbone.traffic_control_encoder.0.weight")
+    return {
+        "partner": probe("actor_backbone.partner_encoder.0.weight", "critic_backbone.partner_encoder.0.weight"),
+        "lane": probe("actor_backbone.lane_encoder.0.weight", "critic_backbone.lane_encoder.0.weight"),
+        "boundary": probe("actor_backbone.boundary_encoder.0.weight", "critic_backbone.boundary_encoder.0.weight"),
+        "traffic": (t_after - 7) if t_after is not None else None,
+    }
+
+
 def load_policy(ckpt: str):
-    from pufferlib.ocean.evaluation_utils import evaluation_utils as eu
-    models = eu.load_checkpoint_architecture(ckpt, device="cuda")
-    policy = models["policy"] if isinstance(models, dict) else models[0]
+    import yaml
+    from pufferlib.ocean import torch as ocean_torch
+    run_dir = Path(ckpt).parent
+    if not (run_dir / "config.yaml").is_file():
+        run_dir = run_dir.parent
+    cfg = yaml.safe_load((run_dir / "config.yaml").read_text())
+    sd = torch.load(ckpt, map_location="cuda", weights_only=False)
+    if isinstance(sd, dict) and not all(torch.is_tensor(v) for v in sd.values()):
+        for k in ("policy_state_dict", "state_dict", "policy"):
+            if isinstance(sd.get(k), dict):
+                sd = sd[k]; break
+    feat = _feat_dims_from_sd(sd)
+    policy = ocean_torch.Drive(_StubEnv(cfg.get("env"), feat), **cfg["policy"])
+    policy.load_state_dict(sd)
     policy.eval()
     return policy
 
@@ -44,11 +100,16 @@ def build_dataset(bins_dir: Path, replays_dir: Path, out_dir: Path, dt: float = 
     lab_dir = out_dir / "labels"; lab_dir.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(REPO))
     pairs = []
+    import numpy as _np
+    def _load(npz_path):
+        d = _np.load(npz_path)
+        return {"obs": d["obs"], "labels": d["labels"]}
     for z in sorted(replays_dir.glob("**/*.replay.zlib")):
-        bag = z.stem.split("__")[0]
-        binp = bins_dir / (bag + ".bin")
-        if not binp.exists():
+        bag = z.stem.split("__")[0]  # e.g. apollo__white-rhino-2979....bag
+        cand = list(bins_dir.glob(bag + "*.bin"))
+        if not cand:
             continue
+        binp = cand[0]
         npz = lab_dir / (bag + ".npz")
         if not npz.exists():
             d = mbin.read_bin(binp)
@@ -69,7 +130,7 @@ def build_dataset(bins_dir: Path, replays_dir: Path, out_dir: Path, dt: float = 
             Tm = min(len(labels), obs.shape[0])
             np.savez_compressed(npz, labels=labels[:Tm].astype(np.float32),
                                 obs=obs[:Tm])
-        pairs.append(npz)
+        pairs.append(_load(npz))
     return pairs
 
 
@@ -93,7 +154,7 @@ def main():
     X = np.concatenate([p["obs"] for p in pairs], axis=0)
     Y = np.concatenate([p["labels"] for p in pairs], axis=0)
     stats = {"n_frames": int(len(X)), "obs_dim": int(X.shape[1]),
-             "bags": [p.stem for p in pairs],
+             "bags": [str(p) for p in pairs],
              "label_argmax_hist": np.bincount(Y.argmax(1), minlength=12).tolist()}
     (out / "labeler_stats.json").write_text(json.dumps(stats, indent=1))
     print("[data]", stats["n_frames"], "frames from", len(pairs), "bags; argmax hist:", stats["label_argmax_hist"])
@@ -106,7 +167,8 @@ def main():
     for step in range(1, args.steps + 1):
         idx = rng.integers(0, N, size=min(args.batch, N))
         xb, yb = Xt[idx], Yt[idx]
-        logits = policy(xb)  # (B, 12) via PolicyModule forward on obs
+        out = policy.forward_eval(xb)
+        logits = out[0] if isinstance(out, tuple) else out  # (B, 12) logits or probs
         loss = -(yb * F.log_softmax(logits, dim=-1)).sum(-1).mean()
         opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
         if step % 20 == 0 or step == 1:

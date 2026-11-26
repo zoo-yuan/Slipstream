@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>夜战验收 2026-11-26/27 · 平台+结构</title><style>body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0b0f14;color:#dce4ee;margin:0;padding:24px;max-width:1180px}
+h1{font-size:22px;color:#fff}h2{font-size:17px;color:#9fd3ff;border-bottom:1px solid #1a222c;padding-bottom:4px;margin-top:34px}
+h3{font-size:14px;color:#e6b673;margin-top:20px}table{border-collapse:collapse;margin:8px 0 16px;font-size:12px}
+th,td{border:1px solid #1f2a36;padding:4px 8px;text-align:right}th{background:#11161d;color:#8b98a9}td:first-child,td:nth-child(2){text-align:left}
+.box{background:#11161d;border-left:3px solid #3fb950;padding:10px 14px;font-size:13px;line-height:1.6;margin:10px 0}
+.warn{border-left-color:#e5534b}.note{border-left-color:#e6b673}.muted{color:#8b98a9}code{color:#9fd3ff}a{color:#58a6ff}</style></head><body>
+<h1>夜战验收 · 2026-11-26/27 · TerraZero=平台 + TerraTransfer=结构</h1>
+<p class="muted">生成 2026-11-27 05:41 · 所有数字带分母与口径；「待补」= 该读数在生成时尚未产出，不以任何方式填补。</p>
+
+<h2>0 · 一屏结论</h2>
+<div class="box">
+<b>① G1「E3 在临沂保守瘫痪 = OOD」裁决撤销。</b>七个评测管线缺陷（ego 初速没种入 / 被追尾后锁死 / 退化路线 / dt=0.0667 / 进度指标 / 读错账本 / 车辆类型写成 UNKNOWN），
+修复 + 独立验证（重跑 10/10 零差异）后，E3 在 7 个有效袋上沿专家路线进度 <b>0.852(7)</b>、舒适 <b>1.000(7)</b>（沿线袋数 5/7）、无有责碰撞、零路外帧。v1–v7 全部 G1 读数作废。</div>
+<div class="box">
+<b>② TerraZero 协议在真实地图上「训得动」，但三个真实地图臂在 val14 上集体崩。</b>A1（零演示、真实地图程序化训练、E3 同配方同预算）训练曲线与 E3 按 epoch 重合；
+L2（12 图全池）训练得更健康（同步数 return −0.04 vs A1 −0.58）。in-sim 真实地图 return：A1 1.920、L2 1.611（E3 0.154）。
+然而 val14 官方口径：E3 <b>0.6561</b> ｜ A1 <b>0.3051</b> ｜ L2 <b>0.2031</b>（L2 在自己训练过的 nuPlan 城市上可行驶区 0.447：141/255 场景违规）。
+→ <b>系统性错位，不是训练不足</b>。两条待验证线索（ADR-0013）：交互密度（整城 bin 上对手太稀，没学会让行/协商）与整城 bin 可行驶区保真（代理审计不确定）。
+E-series 剂量臂 E5 0.5837、16× 内部 return 冠军 0.5445 也都低于 E3：E3 仍是本仓 val14 最高读数。</div>
+<div class="box">
+<b>③ 带排练的微调（L3：E3 初始化，CARLA 8 城 + nuPlan 4 城，360M 步）是今晚唯一「既适配真实地图、又不丢外部尺子」的路线。</b>
+val14 <b>0.5555</b>（E3 0.6561 的 85%；纯真实地图臂只有 0.17–0.31）：有责碰撞 0.9627 / 可行驶区 0.9412 / TTC 0.9216 <b>均优于 E3</b>，
+舒适 0.7725 持平；代价是行进 0.6824（E3 0.9176：81/255 不在推进，更安全但更慢）。
+CARLA 保持 96–98%（clean 5.152 vs E3 5.338）；in-sim 真实地图 1.128（E3 0.154）；G1 v9 进度 0.840(7)、沿线 7/7、舒适 0.714(7)。<br>
+对照：纯真实地图微调（L1，138M）in-sim 追平 A1（1.905 vs 1.920），G1 进度 0.885(7)，但 val14 <b>0.1673</b>、CARLA 1.172——灾难性遗忘。</div>
+<div class="box note">
+<b>④ 结构（TerraTransfer++ Phase 2）</b>：rollout 导出 → flow-matching 轨迹教师 → 开环评估的骨架已就绪并有测试；
+16k 训练帧上的首个轨迹教师<b>未证明有效</b>（验证 CFM MSE 0.49→1.06 过拟合，ADE 全面劣于匀速基线）。20× 数据复验结果见 §4。</div>
+<div class="box warn">
+<b>⑤ owner 决策项</b>：lab42 GPU 驱动降级（22:46 起 nvidia-smi Unknown Error，23:30 起两张卡新进程建不了 CUDA 上下文；已有上下文存活）→ 需重载驱动/重启；
+push origin（本地领先 119 提交，未推；发布权在 owner）；IL-BC / 124 袋计划的前提（「策略在临沂瘫痪」）已撤销，需重新定位；
+self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129/255 不在推进）与整城 bin 保真是否升为主轴；<b>排练微调路线（L3）是否作为「真实地图适配 + 外部尺子保持」的基线继续调进度</b>。</div>
+
+<h2>0b · 三把尺子一屏对照（E3 / A1 / L1 / L2 / L3）</h2>
+<table><thead><tr><th></th><th>模型</th><th>in-sim 真实地图 return</th><th>in-sim 路外率</th><th>CARLA return</th><th>val14 score(255)</th><th>G1 v9 进度(7)</th><th>G1 v9 舒适(7)</th><th>G1 v9 沿线袋数</th></tr></thead><tbody><tr><td>E3</td><td>E3（CARLA 训练 972M，v5 基座）</td><td>0.154</td><td>0.582</td><td>5.338</td><td>0.6561</td><td>0.852</td><td>1.000</td><td>5/7</td></tr><tr><td>A1</td><td>A1（真实地图从头 972M，n3l1）</td><td>1.920</td><td>0.011</td><td>2.215</td><td>0.3051</td><td>0.694</td><td>0.714</td><td>3/7</td></tr><tr><td>L1</td><td>L1（E3→真实地图微调 138M）</td><td>1.905</td><td>0.028</td><td>1.172</td><td>0.1673</td><td>0.885</td><td>1.000</td><td>5/7</td></tr><tr><td>L2</td><td>L2（12 图全池从头 637M）</td><td>1.611</td><td>0.023</td><td>1.018</td><td>0.2031</td><td>0.848</td><td>1.000</td><td>7/7</td></tr><tr><td>L3</td><td>L3（E3→CARLA 8 城 + nuPlan 4 城排练池微调）</td><td>1.128</td><td>0.032</td><td>5.152</td><td>0.5555</td><td>0.840</td><td>0.714</td><td>7/7</td></tr><tr><td>E5</td><td>E5（owner 剂量臂，E3+progress 抬档，1.85e9 步）</td><td>—</td><td>—</td><td>4.51（历史，lab42）</td><td>0.5837</td><td>0.842</td><td>1.000</td><td>6/7</td></tr><tr><td>CH16x</td><td>16× 冠军（内部 return 最强 3.51e9 步）</td><td>—</td><td>—</td><td>—</td><td>0.5445</td><td>0.927</td><td>0.571</td><td>3/7</td></tr></tbody></table>
+<p class="muted">口径：in-sim = 本机 gigaflow carla_fast clean n200（只换 map_dir）；CARLA = carla_fast clean n200（本机与 lab42 一致 <1%）；val14 = vegas-255 官方 challenge 口径（PDM 加权，reactive）；G1 v9 = 临沂 10 袋（7 有效）沿专家路线进度。读法：三把尺子给出不同排名时，以带外部对手的尺子（val14 / G1）为准，in-sim 只当训练健康度。</p>
+<p>回放画廊：<a href="g1/galleries/V9/index.html">G1 v9 · E3 / A1 / L1 临沂 10 袋</a>（页面由既有 pufferl 渲染器产出；本次未重做浏览器渲染门）。</p>
+
+<h2>1 · G1 评测尺子重建（三门）</h2>
+<div class="box">路线提案 → 独立评审（refine，R1–R5 全采纳）→ 实现（红→绿，79 测试）→ 独立验证（fresh context，自写重算脚本）。
+缺陷与证据见 <code>docs/adr/0012-g1-harness-defects-and-paralysis-verdict-revoked.md</code>；独立验证：重跑 10/10 逐袋零差异、replay 逐字节相同，
+首步位移比 / 沿路线进度 / 碰撞重叠 7/7 与公开表相等；另 5 项指标未独立重算。<br>
+口径注脚：TTC 无法从 replay 契约精确移植（恒 None）→ <b>G1 不出综合分</b>；7 个有效袋里 1 袋（3002）ego 中途驶离路线 31m 而投影进度仍高（投影式进度固有局限）；
+策略在非原生 dt=0.1 下运行（训练 0.3；CARLA 门禁历来 0.0667）；样本 ≤7 袋，只报逐袋与分母。</div>
+<table><thead><tr><th>模型</th><th>有效/总</th><th>无效类</th><th>沿线袋数(偏移≤5m)</th><th>ego_progress_along_expert_route</th><th>ego_is_making_progress</th><th>no_ego_at_fault_collisions</th><th>ego_is_comfortable</th><th>speed_limit_compliance</th><th>driving_direction_compliance</th><th>drivable_area_compliance</th></tr></thead><tbody><tr><td>E3</td><td>7/10</td><td>{&#x27;degenerate_route&#x27;: 3}</td><td>5/7，进度均值 0.814</td><td>0.852(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td></tr><tr><td>L1</td><td>7/10</td><td>{&#x27;degenerate_route&#x27;: 3}</td><td>5/7，进度均值 0.851</td><td>0.885(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td></tr><tr><td>A1</td><td>7/10</td><td>{&#x27;degenerate_route&#x27;: 3}</td><td>3/7，进度均值 0.724</td><td>0.694(7)</td><td>1.000(7)</td><td>1.000(5)</td><td>0.714(7)</td><td>1.000(7)</td><td>0.929(7)</td><td>1.000(7)</td></tr><tr><td>CH16x</td><td>7/10</td><td>{&#x27;degenerate_route&#x27;: 3}</td><td>3/7，进度均值 0.829</td><td>0.927(7)</td><td>1.000(7)</td><td>0.857(7)</td><td>0.571(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td></tr><tr><td>E5</td><td>7/10</td><td>{&#x27;degenerate_route&#x27;: 3}</td><td>6/7，进度均值 0.832</td><td>0.842(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td></tr><tr><td>L2</td><td>7/10</td><td>{&#x27;degenerate_route&#x27;: 3}</td><td>7/7，进度均值 0.848</td><td>0.848(7)</td><td>1.000(7)</td><td>1.000(6)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td></tr><tr><td>L3</td><td>7/10</td><td>{&#x27;degenerate_route&#x27;: 3}</td><td>7/7，进度均值 0.840</td><td>0.840(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>0.714(7)</td><td>1.000(7)</td><td>1.000(7)</td><td>1.000(7)</td></tr></tbody></table>
+<div class="box warn"><b>读法警告</b>：沿专家路线进度是「位置投影到专家路线」的弧长比——ego 驶离路线开到别处时它仍可能接近 1（E3 的 3002 袋偏 31.85 m 得 1.0；16× 有 4 袋偏 20–40 m 得 ≈1.0）。所以进度必须与「沿线袋数」一起读：E3 5/7、L1 5/7、A1 3/7、16× 3/7（偏 >5 m 的袋不算沿线；E3 的 3158 袋偏 9.6 m、L1 的 3016 袋偏 27 m）。</div>
+
+<h2>2 · 平台：真实地图上的零演示训练</h2>
+<h3>2.1 in-sim 真实地图（本机 3060，gigaflow，carla_fast 面 n200，E3 门禁同式，只换 map_dir=n3l1）</h3>
+<table><thead><tr><th></th><th>模型</th><th>clean:episode_return</th><th>clean:offroad_rate</th><th>clean:lane_center_rate</th><th>clean:num_goals_reached</th><th>clean:avg_speed_per_agent</th><th>clean:collision_rate</th><th>mix:episode_return</th><th>mix:offroad_rate</th><th>mix:lane_center_rate</th><th>mix:num_goals_reached</th><th>mix:avg_speed_per_agent</th><th>mix:collision_rate</th></tr></thead><tbody><tr><td>E3</td><td>E3（CARLA 训练 972M，v5 基座）</td><td>0.154</td><td>0.582</td><td>0.353</td><td>1.849</td><td>2.075</td><td>0.001</td><td>0.095</td><td>0.575</td><td>0.363</td><td>1.778</td><td>2.020</td><td>0.001</td></tr><tr><td>A1</td><td>A1（真实地图从头 972M，n3l1）</td><td>1.920</td><td>0.011</td><td>0.519</td><td>1.972</td><td>2.628</td><td>0.003</td><td>1.824</td><td>0.011</td><td>0.515</td><td>1.875</td><td>2.510</td><td>0.003</td></tr><tr><td>L1</td><td>L1（E3→真实地图微调 138M）</td><td>1.905</td><td>0.028</td><td>0.456</td><td>2.028</td><td>2.485</td><td>0.001</td><td>1.868</td><td>0.026</td><td>0.452</td><td>1.993</td><td>2.442</td><td>0.002</td></tr><tr><td>L2</td><td>L2（12 图全池从头 637M）</td><td>1.611</td><td>0.023</td><td>0.508</td><td>1.715</td><td>2.337</td><td>0.000</td><td>1.559</td><td>0.023</td><td>0.502</td><td>1.670</td><td>2.296</td><td>0.000</td></tr><tr><td>L3</td><td>L3（E3→CARLA 8 城 + nuPlan 4 城排练池微调）</td><td>1.128</td><td>0.032</td><td>0.770</td><td>1.214</td><td>1.258</td><td>0.000</td><td>1.098</td><td>0.031</td><td>0.767</td><td>1.187</td><td>1.237</td><td>0.000</td></tr></tbody></table>
+<p class="muted">dnf_rate 是「无违规且零 goal」的残余类，跨模型不可比，故不列。CARLA 同面 E3：clean 5.338 / mix 4.655（本机校准 ≈ lab42 5.323 / 4.614）。</p>
+<h3>2.2 CARLA 零样本 / 保持度（n200）</h3>
+<table><thead><tr><th></th><th>模型</th><th>clean:episode_return</th><th>clean:offroad_rate</th><th>clean:num_goals_reached</th><th>clean:avg_speed_per_agent</th><th>mix:episode_return</th><th>mix:offroad_rate</th><th>mix:num_goals_reached</th><th>mix:avg_speed_per_agent</th></tr></thead><tbody><tr><td>E3</td><td>E3（CARLA 训练 972M，v5 基座）</td><td>5.338</td><td>0.003</td><td>5.256</td><td>4.727</td><td>4.655</td><td>0.003</td><td>4.676</td><td>4.240</td></tr><tr><td>A1</td><td>A1（真实地图从头 972M，n3l1）</td><td>2.215</td><td>0.040</td><td>2.332</td><td>2.210</td><td>1.720</td><td>0.044</td><td>1.893</td><td>1.842</td></tr><tr><td>L1</td><td>L1（E3→真实地图微调 138M）</td><td>1.172</td><td>0.113</td><td>1.586</td><td>1.619</td><td>0.770</td><td>0.156</td><td>1.357</td><td>1.418</td></tr><tr><td>L2</td><td>L2（12 图全池从头 637M）</td><td>1.018</td><td>0.113</td><td>1.407</td><td>1.431</td><td>0.749</td><td>0.127</td><td>1.203</td><td>1.259</td></tr><tr><td>L3</td><td>L3（E3→CARLA 8 城 + nuPlan 4 城排练池微调）</td><td>5.152</td><td>0.002</td><td>5.003</td><td>4.391</td><td>4.566</td><td>0.002</td><td>4.501</td><td>4.009</td></tr></tbody></table>
+<h3>2.3 val14 vegas-255 · 官方 challenge 口径（PDM 加权，reactive；分片并行，与 devkit final_score 行逐位同式）</h3>
+<table><thead><tr><th>模型</th><th>n</th><th>score</th><th>speed_limit_compliance</th><th>driving_direction_compliance</th><th>ego_is_making_progress</th><th>no_ego_at_fault_collisions</th><th>drivable_area_compliance</th><th>time_to_collision_within_bound</th><th>ego_is_comfortable</th><th>ego_progress_along_expert_route</th></tr></thead><tbody><tr><td>E3</td><td>255</td><td>0.6561</td><td>0.9985</td><td>0.9863</td><td>0.9176</td><td>0.9235</td><td>0.8588</td><td>0.8588</td><td>0.7765</td><td>0.6566</td></tr><tr><td>CH16x</td><td>255</td><td>0.5445</td><td>0.9986</td><td>0.9863</td><td>0.6471</td><td>0.9392</td><td>0.9608</td><td>0.8941</td><td>0.6941</td><td>0.4770</td></tr><tr><td>E5</td><td>255</td><td>0.5837</td><td>0.9976</td><td>0.9824</td><td>0.7608</td><td>0.9059</td><td>0.9216</td><td>0.8275</td><td>0.7412</td><td>0.5694</td></tr><tr><td>A1</td><td>255</td><td>0.3051</td><td>0.9985</td><td>0.9706</td><td>0.4941</td><td>0.6725</td><td>0.7529</td><td>0.5922</td><td>0.5765</td><td>0.3652</td></tr><tr><td>L1</td><td>255</td><td>0.1673</td><td>0.9977</td><td>0.9412</td><td>0.4314</td><td>0.5863</td><td>0.4431</td><td>0.4902</td><td>0.5255</td><td>0.3198</td></tr><tr><td>L2</td><td>255</td><td>0.2031</td><td>0.9991</td><td>0.9412</td><td>0.4392</td><td>0.5549</td><td>0.4471</td><td>0.4510</td><td>0.4824</td><td>0.3100</td></tr><tr><td>L3</td><td>255</td><td>0.5555</td><td>0.9987</td><td>0.9882</td><td>0.6824</td><td>0.9627</td><td>0.9412</td><td>0.9216</td><td>0.7725</td><td>0.4909</td></tr></tbody></table>
+<div class="box">A1 的失败画像（255 场景）：{&quot;note&quot;: &quot;val14 vegas-255 per-scenario (A1 vs E3)&quot;, &quot;at_fault_collision_scenarios&quot;: {&quot;A1&quot;: 81, &quot;E3&quot;: 16}, &quot;not_making_progress&quot;: {&quot;A1&quot;: 129, &quot;E3&quot;: 21}, &quot;comfort_violation&quot;: {&quot;A1&quot;: 108, &quot;E3&quot;: 57}, &quot;ttc_violation&quot;: {&quot;A1&quot;: 104, &quot;E3&quot;: 36}, &quot;clean_scenarios_A1(collision-free&amp;comfortable&amp;drivable)&quot;: {&quot;n&quot;: 79, &quot;mean_progress&quot;: 0.69}, &quot;progress_quantiles_A1(p10,p25,p50,p75)&quot;: [0.0, 0.042, 0.195, 0.734], &quot;progress_quantiles_E3&quot;: [0.217, 0.404, 0.622, 1.0]}。<br>
+L2 的失败画像（255 场景，指标=0 的场景数）：{&quot;score&quot;: 191, &quot;ego_progress_along_expert_route&quot;: 62, &quot;no_ego_at_fault_collisions&quot;: 107, &quot;drivable_area_compliance&quot;: 141, &quot;ego_is_comfortable&quot;: 132, &quot;time_to_collision_within_bound&quot;: 140, &quot;ego_is_making_progress&quot;: 143}；不出错的 49 个场景进度均值 0.576。<br>
+L3 的失败画像（指标=0 的场景数）：{&quot;score&quot;: 90, &quot;ego_progress_along_expert_route&quot;: 7, &quot;no_ego_at_fault_collisions&quot;: 7, &quot;drivable_area_compliance&quot;: 15, &quot;ego_is_comfortable&quot;: 58, &quot;time_to_collision_within_bound&quot;: 20, &quot;ego_is_making_progress&quot;: 81}（E3：碰撞 16 / 可行驶区 36 / 舒适 57 / 行进 21）。<br>
+读法：纯真实地图臂对 nuPlan 反应式车流「不让 / 不敢走」+ 可行驶区大面积违规——self-play 训练里的对手是它自己，且整城 bin 的路内几何与 nuPlan 可行驶区可能不一致；排练臂把安全项拉回甚至超过 E3，但进度变保守。</div>
+
+<h2>3 · 训练臂一览</h2>
+<table><thead><tr><th>臂</th><th>初始化</th><th>地图池</th><th>面</th><th>步数</th><th>机器</th></tr></thead><tbody><tr><td>E3</td><td>—</td><td>CARLA 8 城</td><td>16x256</td><td>972,554,240</td><td>lab42 4090（历史）</td></tr><tr><td>A1 RM_n3l1</td><td>—</td><td>vegas+sg+pitt+临沂-1（无限速随机化）</td><td>16x256</td><td>972,554,240</td><td>lab42 4090</td></tr><tr><td>L1 RM_n3l1_ft</td><td>E3</td><td>同 A1</td><td>8x96</td><td>137,625,600</td><td>本机 3060（lab42 GPU 降级后转移）</td></tr><tr><td>L2 RM_full</td><td>—</td><td>12 图全池（4 城 + 临沂 8 簇，带 zone，限速随机化恢复）</td><td>12x80</td><td>636,764,160</td><td>本机 3060</td></tr><tr><td>（纯真实地图微调对照）= L1</td><td>E3</td><td>vegas+sg+pitt+临沂-1</td><td>8x96</td><td>137,625,600</td><td>本机 3060</td></tr><tr><td>L3 RM_mix_ft</td><td>E3</td><td>CARLA 8 城 + nuPlan 4 城（排练；带 zone，限速随机化保持）</td><td>12x80</td><td>359,915,520</td><td>本机 3060</td></tr></tbody></table>
+
+<h2>4 · 结构：TerraTransfer++ Phase 2（学会规划）</h2>
+<div class="box">TT-1a rollout 导出（教师自身实现的 8s 未来，零日志轨迹）；TT-1b flow-matching 轨迹教师 + 开环评估（ADE/FDE 按视界，含匀速 / 零位移基线）；
+TT-2a 并行导出 ~20× rollout（教师 = A1，768 场景）。</div>
+<div class="box note"><b>TT-1b（E3@CARLA，16k 训练帧）</b>：验证 CFM MSE 0.49→1.06（过拟合），ADE 四视界全面劣于匀速基线，动作一致率 33% —— <b>未证明有效</b>。</div>
+<div class="box warn"><b>TT-2b（A1@真实地图，~20× 数据 + weight-decay）</b>：{&quot;status&quot;: &quot;未回答（无 ADE/FDE 读数）&quot;, &quot;why&quot;: &quot;A1 真实地图多智能体回放触发 TT-1a build 的三道完整性守卫：速度守卫失败 78–85/~110 个 replay（最大误差 p50 3.5–4.8 / p90≈10 / max 14 m/s）；部分整段回放里 agent 索引 0 是已移除的 agent（col7=−1、sim_valid=0）；教师对齐守卫在每 run 1–4 个 replay 失败&quot;, &quot;slot_hypothesis&quot;: &quot;被否定（build 本就按 agent_i32 col7 取槽位；按槽位重算逐位相同）&quot;, &quot;what_is_known&quot;: &quot;按槽位解码的 obs 再前向与 raw_action 一致率 0.883（解码无误）→ obs col0 在这些回放上不是速度特征（列语义假设错）&quot;, &quot;follow-up&quot;: &quot;ego 的定义（取 active 且有槽位的 agent，而非索引 0）；obs 列语义按 replay header 的 obs_layout 取；TT-1b 的 3 个被剔除 replay 疑为同病&quot;, &quot;data&quot;: &quot;6 run × 128 场景已导出（lab42 artifacts/t7-realmaps/tt/rollouts_a1，~4.5GB replay）&quot;}</div>
+
+<h2>5 · 基础设施事件（如实）</h2>
+<ul>
+<li><b>lab42 GPU 驱动降级</b>：22:46 nvidia-smi 对 GPU0 报 Unknown Error；23:03 新进程尚可建 CUDA 上下文；23:30 起两张卡 <code>cuda_available=False</code>（A2 被起在 CPU 上，已停）。已有上下文不受影响（A1 跑完、GPU1 他人训练存活）。训练转到本机 3060。</li>
+<li><b>lab42 内存</b>：他人进程 PID 1080732（PufferDrive-Z 目录下 <code>python -</code>，22:07 起）RSS 56→79→99→109GB，全机可用内存归零、ssh 失联约 20 分钟；00:28 OOM killer 杀掉它。我的分片从 8 砍到 3 自保。</li>
+<li><b>子代理 30 分钟硬上限</b>：首波 5 个切片全部超时；之后 ≤20 分钟切片 + 增量落盘，0 损失。</li>
+<li><b>自匹配 kill</b>：今晚 3 次（累计 ≥5）→ 已升格为结构（PID 文件 / 字符类模式），见 <code>docs/lessons.md</code>。</li>
+</ul>
+
+<h2>5b · 未做 / 未验证的验证（如实）</h2>
+<ul>
+<li><b>未做</b>：G1 的 comfort / speed_limit / direction / drivable_area / making_progress 五项未被独立重算（验证者只独立重算了首步闸门 / 进度 / 碰撞）；TTC 无值 → G1 无综合分。</li>
+<li><b>未做</b>：画廊页的浏览器渲染门（本机与 lab42 的 Python 环境均无 playwright 浏览器）；页面由既有 pufferl 渲染器产出，仅过链接门。</li>
+<li><b>不确定</b>：val14 可行驶区 vs 内核 offroad 的代理审计（两方向都不一致，该标志不是判别量）——「bin 保真」只是假说。</li>
+<li><b>未回答</b>：TT-2b（A1 真实地图回放触发 TT-1a 三道完整性守卫；无 ADE）。</li>
+<li><b>口径提醒</b>：in-sim 面与 G1 的样本量（n200 / 7 袋）；E5 只补了 val14 与 G1（未测 in-sim 真实地图）；16× 未测 in-sim。</li>
+</ul>
+
+<h2>6 · 时间线（lab42 时）</h2>
+<ul class="muted">
+<li>22:05 A1 点火 → 23:30 完（训练曲线与 E3 同 epoch 重合）· 22:22 预登记 E3 in-sim 基线</li>
+<li>22:46 GPU 驱动降级 · 23:28–00:28 他人进程吃光内存 · 00:28 OOM</li>
+<li>23:45–01:07 A1 val14（8→3 分片 + 补跑）→ 0.3051</li>
+<li>23:56–00:06 G1 v8 重测 E3（闸门 10/10）· 00:29 独立验证重跑 · 00:40 发现类型缺陷 → v9 场景</li>
+<li>00:24 L1 完 · 00:29 L2 点火 · 01:08 L1 val14 · 02:05 E5 val14 · 02:28 16× val14 · 02:35 16× G1</li>
+<li>03:24 L2 完（637M）→ 自动链 in-sim / val14 0.2030 / G1 v9 · 03:29 L3（排练微调）点火 · 05:13 L3 完 → 自动链 → 05:35 全部读数到齐</li>
+</ul>
+<p class="muted">详细作战板：<code>.scratch/night-2026-11-26-board.md</code>；交接页：<code>.scratch/handoff/2026-11-27-night-platform-structure.md</code>。</p>
+</body></html>

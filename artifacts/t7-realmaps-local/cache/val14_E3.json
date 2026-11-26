@@ -1,0 +1,54 @@
+{
+ "label": "E3",
+ "source": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/val14/full543-E3/vegas/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.25.19.55.36/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.25.19.55.36.csv",
+ "table": {
+  "score": {
+   "value": 0.6560901272671257,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "speed_limit_compliance": {
+   "value": 0.9984879665315815,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "driving_direction_compliance": {
+   "value": 0.9862745098039216,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "ego_is_making_progress": {
+   "value": 0.9176470588235294,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "no_ego_at_fault_collisions": {
+   "value": 0.9235294117647059,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "drivable_area_compliance": {
+   "value": 0.8588235294117647,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "time_to_collision_within_bound": {
+   "value": 0.8588235294117647,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "ego_is_comfortable": {
+   "value": 0.7764705882352941,
+   "denominator": 255,
+   "non_null": 255
+  },
+  "ego_progress_along_expert_route": {
+   "value": 0.656558670388572,
+   "denominator": 255,
+   "non_null": 255
+  }
+ },
+ "coverage": {
+  "found": 255
+ }
+}

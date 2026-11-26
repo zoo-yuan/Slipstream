@@ -1,0 +1,144 @@
+{
+  "label": "L3_vegas",
+  "table": {
+    "score": {
+      "value": 0.5555279834145519,
+      "numerator": 141.6596357707107,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "speed_limit_compliance": {
+      "value": 0.9987154011590824,
+      "numerator": 254.67242729556602,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "driving_direction_compliance": {
+      "value": 0.9882352941176471,
+      "numerator": 252.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_is_making_progress": {
+      "value": 0.6823529411764706,
+      "numerator": 174.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "no_ego_at_fault_collisions": {
+      "value": 0.9627450980392157,
+      "numerator": 245.5,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "drivable_area_compliance": {
+      "value": 0.9411764705882353,
+      "numerator": 240.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "time_to_collision_within_bound": {
+      "value": 0.9215686274509803,
+      "numerator": 235.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_is_comfortable": {
+      "value": 0.7725490196078432,
+      "numerator": 197.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_progress_along_expert_route": {
+      "value": 0.49091858205569644,
+      "numerator": 125.18423842420259,
+      "denominator": 255,
+      "non_null": 255
+    }
+  },
+  "coverage": {
+    "expected": 255,
+    "found": 255,
+    "missing": [],
+    "unexpected": []
+  },
+  "duplicates": {
+    "policy": "error",
+    "duplicate_tokens": [],
+    "dropped": 0,
+    "conflicts": {},
+    "scenario_score_check_max_abs_diff": 0.0,
+    "sources": [
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_0/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_0"
+      },
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_1/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_1"
+      },
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_2/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_2"
+      },
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_3/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_3"
+      },
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_4/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_4"
+      },
+      {
+        "run": "2026.11.27.05.16.40",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_5/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.40/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.40.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_5"
+      },
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_6/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_6"
+      },
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_7/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_7"
+      },
+      {
+        "run": "2026.11.27.05.16.39",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_8/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.39/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.39.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_8"
+      },
+      {
+        "run": "2026.11.27.05.16.40",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_mix_ft-final/models/model_puffer_drive_002929.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_9/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.05.16.40/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.05.16.40.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/L3_vegas/shard_9"
+      }
+    ]
+  }
+}

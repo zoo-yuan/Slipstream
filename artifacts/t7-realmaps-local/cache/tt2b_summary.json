@@ -1,0 +1,8 @@
+{
+ "status": "未回答（无 ADE/FDE 读数）",
+ "why": "A1 真实地图多智能体回放触发 TT-1a build 的三道完整性守卫：速度守卫失败 78–85/~110 个 replay（最大误差 p50 3.5–4.8 / p90≈10 / max 14 m/s）；部分整段回放里 agent 索引 0 是已移除的 agent（col7=−1、sim_valid=0）；教师对齐守卫在每 run 1–4 个 replay 失败",
+ "slot_hypothesis": "被否定（build 本就按 agent_i32 col7 取槽位；按槽位重算逐位相同）",
+ "what_is_known": "按槽位解码的 obs 再前向与 raw_action 一致率 0.883（解码无误）→ obs col0 在这些回放上不是速度特征（列语义假设错）",
+ "follow-up": "ego 的定义（取 active 且有槽位的 agent，而非索引 0）；obs 列语义按 replay header 的 obs_layout 取；TT-1b 的 3 个被剔除 replay 疑为同病",
+ "data": "6 run × 128 场景已导出（lab42 artifacts/t7-realmaps/tt/rollouts_a1，~4.5GB replay）"
+}

@@ -1,0 +1,35 @@
+{
+ "note": "val14 vegas-255 per-scenario (A1 vs E3)",
+ "at_fault_collision_scenarios": {
+  "A1": 81,
+  "E3": 16
+ },
+ "not_making_progress": {
+  "A1": 129,
+  "E3": 21
+ },
+ "comfort_violation": {
+  "A1": 108,
+  "E3": 57
+ },
+ "ttc_violation": {
+  "A1": 104,
+  "E3": 36
+ },
+ "clean_scenarios_A1(collision-free&comfortable&drivable)": {
+  "n": 79,
+  "mean_progress": 0.69
+ },
+ "progress_quantiles_A1(p10,p25,p50,p75)": [
+  0.0,
+  0.042,
+  0.195,
+  0.734
+ ],
+ "progress_quantiles_E3": [
+  0.217,
+  0.404,
+  0.622,
+  1.0
+ ]
+}

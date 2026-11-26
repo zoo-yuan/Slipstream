@@ -1,0 +1,16 @@
+{
+ "note": "val14 vegas-255 per-scenario (L3 RM_mix_ft rehearsal)",
+ "zero_counts_L3": {
+  "score": 90,
+  "ego_progress_along_expert_route": 7,
+  "no_ego_at_fault_collisions": 7,
+  "drivable_area_compliance": 15,
+  "ego_is_comfortable": 58,
+  "time_to_collision_within_bound": 20,
+  "ego_is_making_progress": 81
+ },
+ "clean_scenarios_L3": {
+  "n": 183,
+  "mean_progress": 0.562
+ }
+}

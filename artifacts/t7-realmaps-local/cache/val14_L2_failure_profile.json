@@ -1,0 +1,16 @@
+{
+ "note": "val14 vegas-255 per-scenario (L2 RM_full)",
+ "zero_counts_L2": {
+  "score": 191,
+  "ego_progress_along_expert_route": 62,
+  "no_ego_at_fault_collisions": 107,
+  "drivable_area_compliance": 141,
+  "ego_is_comfortable": 132,
+  "time_to_collision_within_bound": 140,
+  "ego_is_making_progress": 143
+ },
+ "clean_scenarios_L2": {
+  "n": 49,
+  "mean_progress": 0.576
+ }
+}

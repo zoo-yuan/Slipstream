@@ -1,0 +1,1844 @@
+{
+ "schema": "g1_results_v8",
+ "as_of": "2026-11-27T02:34:41Z",
+ "model": {
+  "label": "CH16x",
+  "ckpt": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t3-f16-16x/ckpt/R_ent5_off23/models/model_puffer_drive_006702.pt"
+ },
+ "scenarios_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9",
+ "benchmark": "carla",
+ "harness": {
+  "version": "v8",
+  "eval_dt": 0.1,
+  "collision_behavior": "ignore",
+  "offroad_behavior": "ignore",
+  "action_selection": "mean",
+  "action_selection_source": "pufferl eval default (pufferlib/config/puffer_drive.yaml action_selection: mean), not overridden; per-bag resolved value in rows[*].harness_gate.action_selection",
+  "ego_log_init": "G1_EGO_LOG_INIT=1 -> scripts/g1_eval_run.py Drive.reset hook (hook_version 1)",
+  "gate": [
+   "resolved resolved_benchmark.yaml: env.dt==0.1, collision_behavior==ignore, offroad_behavior==ignore",
+   "hook stamp g1_hook_stamp.json: hook_version==1 and the ego was seeded",
+   "first-step displacement: v_log>1 m/s -> 0.5 <= d1/(v_log*dt) <= 1.5"
+  ],
+  "replay_reuse": "refused unless --force",
+  "metrics_module": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/scripts/g1_metrics.py"
+ },
+ "n_total": 10,
+ "aggregate": {
+  "n_total": 10,
+  "n_valid": 7,
+  "n_invalid": 3,
+  "invalid_reasons": {
+   "degenerate_route": 3
+  },
+  "table": {
+   "score": {
+    "mean": null,
+    "n_nonnull": 0,
+    "mean_devkit_null_as_zero": 0.0
+   },
+   "speed_limit_compliance": {
+    "mean": 1.0,
+    "n_nonnull": 7,
+    "mean_devkit_null_as_zero": 1.0
+   },
+   "driving_direction_compliance": {
+    "mean": 1.0,
+    "n_nonnull": 7,
+    "mean_devkit_null_as_zero": 1.0
+   },
+   "ego_is_making_progress": {
+    "mean": 1.0,
+    "n_nonnull": 7,
+    "mean_devkit_null_as_zero": 1.0
+   },
+   "no_ego_at_fault_collisions": {
+    "mean": 0.8571428571428571,
+    "n_nonnull": 7,
+    "mean_devkit_null_as_zero": 0.8571428571428571
+   },
+   "drivable_area_compliance": {
+    "mean": 1.0,
+    "n_nonnull": 7,
+    "mean_devkit_null_as_zero": 1.0
+   },
+   "time_to_collision_within_bound": {
+    "mean": null,
+    "n_nonnull": 0,
+    "mean_devkit_null_as_zero": 0.0
+   },
+   "ego_is_comfortable": {
+    "mean": 0.5714285714285714,
+    "n_nonnull": 7,
+    "mean_devkit_null_as_zero": 0.5714285714285714
+   },
+   "ego_progress_along_expert_route": {
+    "mean": 0.9266896411757696,
+    "n_nonnull": 7,
+    "mean_devkit_null_as_zero": 0.9266896411757696
+   }
+  }
+ },
+ "invalid_harness": [],
+ "deviations": [
+  "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+  "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+  "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+  "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+  "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+  "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+  "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+  "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+  "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+  "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+  "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+  "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+ ],
+ "thresholds": [
+  {
+   "name": "comfort.lon_acceleration.min",
+   "value": -4.05,
+   "source": "low_level/ego_lon_acceleration_statistics.yaml:7 (min_lon_accel), :8 (max_lon_accel); applied in metric_common/ego_lon_acceleration.py:38-39"
+  },
+  {
+   "name": "comfort.lon_acceleration.max",
+   "value": 2.4,
+   "source": "low_level/ego_lon_acceleration_statistics.yaml:7 (min_lon_accel), :8 (max_lon_accel); applied in metric_common/ego_lon_acceleration.py:38-39"
+  },
+  {
+   "name": "comfort.lat_acceleration.min",
+   "value": -4.89,
+   "source": "low_level/ego_lat_acceleration_statistics.yaml:7 (max_abs_lat_accel=4.89, symmetric); metric_common/ego_lat_acceleration.py:53-54"
+  },
+  {
+   "name": "comfort.lat_acceleration.max",
+   "value": 4.89,
+   "source": "low_level/ego_lat_acceleration_statistics.yaml:7 (max_abs_lat_accel=4.89, symmetric); metric_common/ego_lat_acceleration.py:53-54"
+  },
+  {
+   "name": "comfort.lon_jerk.min",
+   "value": -4.13,
+   "source": "low_level/ego_lon_jerk_statistics.yaml:7 (max_abs_lon_jerk=4.13, symmetric); metric_common/ego_lon_jerk.py:36-37"
+  },
+  {
+   "name": "comfort.lon_jerk.max",
+   "value": 4.13,
+   "source": "low_level/ego_lon_jerk_statistics.yaml:7 (max_abs_lon_jerk=4.13, symmetric); metric_common/ego_lon_jerk.py:36-37"
+  },
+  {
+   "name": "comfort.mag_jerk.min",
+   "value": -8.37,
+   "source": "low_level/ego_jerk_statistics.yaml:7 (max_abs_mag_jerk=8.37, symmetric); metric_common/ego_jerk.py:36-37"
+  },
+  {
+   "name": "comfort.mag_jerk.max",
+   "value": 8.37,
+   "source": "low_level/ego_jerk_statistics.yaml:7 (max_abs_mag_jerk=8.37, symmetric); metric_common/ego_jerk.py:36-37"
+  },
+  {
+   "name": "comfort.yaw_rate.min",
+   "value": -0.95,
+   "source": "low_level/ego_yaw_rate_statistics.yaml:7 (max_abs_yaw_rate=0.95, symmetric); metric_common/ego_yaw_rate.py:36-37"
+  },
+  {
+   "name": "comfort.yaw_rate.max",
+   "value": 0.95,
+   "source": "low_level/ego_yaw_rate_statistics.yaml:7 (max_abs_yaw_rate=0.95, symmetric); metric_common/ego_yaw_rate.py:36-37"
+  },
+  {
+   "name": "comfort.yaw_acceleration.min",
+   "value": -1.93,
+   "source": "low_level/ego_yaw_acceleration_statistics.yaml:7 (max_abs_yaw_accel=1.93, symmetric); metric_common/ego_yaw_acceleration.py:36-37"
+  },
+  {
+   "name": "comfort.yaw_acceleration.max",
+   "value": 1.93,
+   "source": "low_level/ego_yaw_acceleration_statistics.yaml:7 (max_abs_yaw_accel=1.93, symmetric); metric_common/ego_yaw_acceleration.py:36-37"
+  },
+  {
+   "name": "comfort.windows.acceleration_savgol.window_length",
+   "value": 8,
+   "source": "state_extractors extract_ego_acceleration defaults window_length=8, poly_order=2 (:191-192), savgol_filter with min(window_length, len) (:214-216)"
+  },
+  {
+   "name": "comfort.windows.acceleration_savgol.poly_order",
+   "value": 2,
+   "source": "state_extractors extract_ego_acceleration defaults window_length=8, poly_order=2 (:191-192), savgol_filter with min(window_length, len) (:214-216)"
+  },
+  {
+   "name": "comfort.windows.jerk_savgol.window_length",
+   "value": 15,
+   "source": "state_extractors extract_ego_jerk defaults deriv_order=1, poly_order=2, window_length=15 (:224-227) fed to approximate_derivatives (:239-245); savgol deriv with delta=mean dt (state_extractors.py:111-113)"
+  },
+  {
+   "name": "comfort.windows.jerk_savgol.poly_order",
+   "value": 2,
+   "source": "state_extractors extract_ego_jerk defaults deriv_order=1, poly_order=2, window_length=15 (:224-227) fed to approximate_derivatives (:239-245); savgol deriv with delta=mean dt (state_extractors.py:111-113)"
+  },
+  {
+   "name": "comfort.windows.jerk_savgol.deriv_order",
+   "value": 1,
+   "source": "state_extractors extract_ego_jerk defaults deriv_order=1, poly_order=2, window_length=15 (:224-227) fed to approximate_derivatives (:239-245); savgol deriv with delta=mean dt (state_extractors.py:111-113)"
+  },
+  {
+   "name": "comfort.windows.yaw_rate_savgol.window_length",
+   "value": 5,
+   "source": "state_extractors extract_ego_yaw_rate declares window_length=15 (:256) but does NOT pass it to approximate_derivatives (:269-271), so the default window_length=5 (:81) is what the devkit runs with"
+  },
+  {
+   "name": "comfort.windows.yaw_rate_savgol.poly_order",
+   "value": 2,
+   "source": "state_extractors extract_ego_yaw_rate declares window_length=15 (:256) but does NOT pass it to approximate_derivatives (:269-271), so the default window_length=5 (:81) is what the devkit runs with"
+  },
+  {
+   "name": "comfort.windows.yaw_rate_savgol.deriv_order",
+   "value": 1,
+   "source": "state_extractors extract_ego_yaw_rate declares window_length=15 (:256) but does NOT pass it to approximate_derivatives (:269-271), so the default window_length=5 (:81) is what the devkit runs with"
+  },
+  {
+   "name": "comfort.windows.yaw_acceleration_savgol.window_length",
+   "value": 5,
+   "source": "metric_common/ego_yaw_acceleration.py:35 passes deriv_order=2, poly_order=3; window_length not passed -> approximate_derivatives default 5 (state_extractors.py:81)"
+  },
+  {
+   "name": "comfort.windows.yaw_acceleration_savgol.poly_order",
+   "value": 3,
+   "source": "metric_common/ego_yaw_acceleration.py:35 passes deriv_order=2, poly_order=3; window_length not passed -> approximate_derivatives default 5 (state_extractors.py:81)"
+  },
+  {
+   "name": "comfort.windows.yaw_acceleration_savgol.deriv_order",
+   "value": 2,
+   "source": "metric_common/ego_yaw_acceleration.py:35 passes deriv_order=2, poly_order=3; window_length not passed -> approximate_derivatives default 5 (state_extractors.py:81)"
+  },
+  {
+   "name": "speed_limit_compliance.max_violation_threshold",
+   "value": 1.0,
+   "source": "high_level/speed_limit_compliance_statistics.yaml:7. NOT APPLIED: SpeedLimitComplianceStatistics overrides compute_score and _compute_violation_metric_score (speed_limit_compliance.py:174-203) and never reads this value; any overspeed > 0 m/s already scores < 1"
+  },
+  {
+   "name": "speed_limit_compliance.max_overspeed_value_threshold",
+   "value": 2.23,
+   "source": "high_level/speed_limit_compliance_statistics.yaml:8; used at speed_limit_compliance.py:187-189 (floored at 1e-3)"
+  },
+  {
+   "name": "driving_direction_compliance.driving_direction_compliance_threshold",
+   "value": 2.0,
+   "source": "high_level/driving_direction_compliance_statistics.yaml:8"
+  },
+  {
+   "name": "driving_direction_compliance.driving_direction_violation_threshold",
+   "value": 6.0,
+   "source": "high_level/driving_direction_compliance_statistics.yaml:9"
+  },
+  {
+   "name": "driving_direction_compliance.time_horizon",
+   "value": 1.0,
+   "source": "high_level/driving_direction_compliance_statistics.yaml:10; n_horizon = int(time_horizon/mean dt) samples, window = progress[max(0, ind-n_horizon) : ind+1], which holds n_horizon + 1 per-frame deltas = 1.1 s at 10 Hz (driving_direction_compliance.py:97-100, :124)"
+  },
+  {
+   "name": "ego_is_making_progress.min_progress_threshold",
+   "value": 0.2,
+   "source": "high_level/ego_is_making_progress_statistics.yaml:7"
+  },
+  {
+   "name": "ego_progress_along_expert_route.score_progress_threshold",
+   "value": 2.0,
+   "source": "low_level/ego_progress_along_expert_route_statistics.yaml:6 (score_progress_threshold: 2)"
+  },
+  {
+   "name": "drivable_area_compliance.max_violation_threshold",
+   "value": 0.3,
+   "source": "high_level/drivable_area_compliance_statistics.yaml:8"
+  },
+  {
+   "name": "time_to_collision_within_bound.time_step_size",
+   "value": 0.1,
+   "source": "high_level/time_to_collision_within_bound_statistics.yaml:8"
+  },
+  {
+   "name": "time_to_collision_within_bound.time_horizon",
+   "value": 3.0,
+   "source": "high_level/time_to_collision_within_bound_statistics.yaml:9"
+  },
+  {
+   "name": "time_to_collision_within_bound.least_min_ttc",
+   "value": 0.95,
+   "source": "high_level/time_to_collision_within_bound_statistics.yaml:10"
+  },
+  {
+   "name": "score.metric_weights.ego_progress_along_expert_route",
+   "value": 5.0,
+   "source": "closed_loop_reactive_agents_weighted_average.yaml:7; scripts/val14_pdm.py:75"
+  },
+  {
+   "name": "score.metric_weights.time_to_collision_within_bound",
+   "value": 5.0,
+   "source": "closed_loop_reactive_agents_weighted_average.yaml:8; scripts/val14_pdm.py:76"
+  },
+  {
+   "name": "score.metric_weights.speed_limit_compliance",
+   "value": 4.0,
+   "source": "closed_loop_reactive_agents_weighted_average.yaml:9; scripts/val14_pdm.py:77"
+  },
+  {
+   "name": "score.metric_weights.ego_is_comfortable",
+   "value": 2.0,
+   "source": "closed_loop_reactive_agents_weighted_average.yaml:10; scripts/val14_pdm.py:78"
+  },
+  {
+   "name": "score.metric_weights.default",
+   "value": 1.0,
+   "source": "closed_loop_reactive_agents_weighted_average.yaml:11; scripts/val14_pdm.py:80"
+  },
+  {
+   "name": "score.multiple_metrics",
+   "value": [
+    "no_ego_at_fault_collisions",
+    "drivable_area_compliance",
+    "ego_is_making_progress",
+    "driving_direction_compliance"
+   ],
+   "source": "closed_loop_reactive_agents_weighted_average.yaml:14-18; scripts/val14_pdm.py:81-86"
+  },
+  {
+   "name": "validity.min_route_arc_m",
+   "value": 5.0,
+   "source": "not found in devkit: route doc .scratch/g1fix-route-2026-11-26.md section B.1 / G (degenerate_route: route arc < 5 m)"
+  },
+  {
+   "name": "validity.min_log_arc_m",
+   "value": 5.0,
+   "source": "not found in devkit: route doc .scratch/g1fix-route-2026-11-26.md section B.1 / G (stationary_log: safe-driver log arc < 5 m)"
+  },
+  {
+   "name": "validity.early_removed_frame_max",
+   "value": 2,
+   "source": "not found in devkit: G1 harness ruling (parent, 2026-11-26 23:58). The ego removed / at an INVALID position within the first 2 frames = degenerate_route (bag 2991: retired at timestep 1 on a 0-1 m route, drive.h:1385-1390). A later removal is the kernel retiring a replay ego that reached the end of its logged route (bag 3016: frame 121 on a 40.5 m route): the scenario stays valid as route_completed_early and frames from the removal on are not scored."
+  }
+ ],
+ "legacy_v7_fields_note": "rows[*].legacy_v7_fields = pre-v8 definitions kept for comparison only (arc-length progress counts respawn jumps; the collision split is the pseudo-collision bucket); not table metrics",
+ "rows": {
+  "apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag/carla/g1/replays_zlib/apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 8.2954,
+    "first_step_disp_m": 0.828,
+    "first_step_ratio": 0.9981,
+    "first_step_checked": true,
+    "stamp": {
+     "accel_long": -0.1665046629282288,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": -0.8191273808479309,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 8.295423858817957,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2108315,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": 5.637815952301025,
+     "vy": -6.085153102874756,
+     "x": -44.39333724975586,
+     "y": 16.2672119140625,
+     "yaw_rate": 0.0015634298091615766,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag",
+   "valid": true,
+   "reason": null,
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [
+    "time_to_collision_within_bound: ttc_within_bound returned None"
+   ],
+   "speed_limit_compliance": 1.0,
+   "driving_direction_compliance": 1.0,
+   "ego_is_making_progress": 1.0,
+   "no_ego_at_fault_collisions": 1.0,
+   "drivable_area_compliance": 1.0,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": 1.0,
+   "ego_progress_along_expert_route": 1.0,
+   "route_arc_m": 75.869,
+   "log_arc_m": 76.629,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "n_frames_scored": 200,
+   "max_ego_route_offset_m": 39.89,
+   "offroad_frames": 0,
+   "offroad_frame0": false,
+   "comfort_failed_checks": [],
+   "comfort_checks": {
+    "lon_acceleration": {
+     "low": -4.05,
+     "high": 2.4,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 98,
+     "worst_value": 2.2626298386603594
+    },
+    "lat_acceleration": {
+     "low": -4.89,
+     "high": 4.89,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 98,
+     "worst_value": 1.3795206025242805
+    },
+    "lon_jerk": {
+     "low": -4.13,
+     "high": 4.13,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 103,
+     "worst_value": -3.652740594930946
+    },
+    "mag_jerk": {
+     "low": -8.37,
+     "high": 8.37,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 92,
+     "worst_value": 1.8169423601206125
+    },
+    "yaw_rate": {
+     "low": -0.95,
+     "high": 0.95,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 126,
+     "worst_value": -0.23604679107666104
+    },
+    "yaw_acceleration": {
+     "low": -1.93,
+     "high": 1.93,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 140,
+     "worst_value": 0.36417075565882584
+    }
+   },
+   "speed_limit_detail": {
+    "score": 1.0,
+    "max_overspeed_mps": 0.0,
+    "frames_over": 0,
+    "frames_with_limit": 200,
+    "n_frames": 200
+   },
+   "driving_direction_min_progress_m": 0.0,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 200,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -5.27169682264328,
+     "mean_speed": 5.828303337097168
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 1.5135,
+    "log_arc_m": 76.6
+   }
+  },
+  "apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag/carla/g1/replays_zlib/apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 0.006,
+    "first_step_disp_m": null,
+    "first_step_ratio": null,
+    "first_step_checked": false,
+    "stamp": {
+     "accel_long": -0.05866946913868483,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": -1.877884864807129,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 0.0060456512546826855,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2110105,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": -0.00027271846192888916,
+     "vy": 0.006039496976882219,
+     "x": -133.7163848876953,
+     "y": -235.5614471435547,
+     "yaw_rate": -0.00017404556015065967,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag",
+   "valid": false,
+   "reason": "degenerate_route",
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [],
+   "speed_limit_compliance": null,
+   "driving_direction_compliance": null,
+   "ego_is_making_progress": null,
+   "no_ego_at_fault_collisions": null,
+   "drivable_area_compliance": null,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": null,
+   "ego_progress_along_expert_route": null,
+   "route_arc_m": 0.149,
+   "log_arc_m": 1.755,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 200,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -3.12497645522235,
+     "mean_speed": 1.0750232934951782
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 12.214,
+    "log_arc_m": 1.8
+   }
+  },
+  "apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag/carla/g1/replays_zlib/apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 7.2796,
+    "first_step_disp_m": 0.7284,
+    "first_step_ratio": 1.0007,
+    "first_step_checked": true,
+    "stamp": {
+     "accel_long": 0.0367756606490726,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": -1.61434006690979,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 7.2796345247385155,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2111504,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": -0.33167511224746704,
+     "vy": -7.2720746994018555,
+     "x": 31.54914093017578,
+     "y": -131.95774841308594,
+     "yaw_rate": -0.005294084470062189,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag",
+   "valid": true,
+   "reason": null,
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [
+    "time_to_collision_within_bound: ttc_within_bound returned None"
+   ],
+   "speed_limit_compliance": 1.0,
+   "driving_direction_compliance": 1.0,
+   "ego_is_making_progress": 1.0,
+   "no_ego_at_fault_collisions": 1.0,
+   "drivable_area_compliance": 1.0,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": 1.0,
+   "ego_progress_along_expert_route": 1.0,
+   "route_arc_m": 71.455,
+   "log_arc_m": 72.006,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "n_frames_scored": 200,
+   "max_ego_route_offset_m": 23.2,
+   "offroad_frames": 0,
+   "offroad_frame0": false,
+   "comfort_failed_checks": [],
+   "comfort_checks": {
+    "lon_acceleration": {
+     "low": -4.05,
+     "high": 2.4,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 87,
+     "worst_value": 1.4167273920029402
+    },
+    "lat_acceleration": {
+     "low": -4.89,
+     "high": 4.89,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 145,
+     "worst_value": 0.25369564117863774
+    },
+    "lon_jerk": {
+     "low": -4.13,
+     "high": 4.13,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 106,
+     "worst_value": -2.088953566937042
+    },
+    "mag_jerk": {
+     "low": -8.37,
+     "high": 8.37,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 108,
+     "worst_value": 1.7232661245982153
+    },
+    "yaw_rate": {
+     "low": -0.95,
+     "high": 0.95,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 147,
+     "worst_value": 0.19159948825836093
+    },
+    "yaw_acceleration": {
+     "low": -1.93,
+     "high": 1.93,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 150,
+     "worst_value": -0.391457762037021
+    }
+   },
+   "speed_limit_detail": {
+    "score": 1.0,
+    "max_overspeed_mps": 0.0,
+    "frames_over": 0,
+    "frames_with_limit": 200,
+    "n_frames": 200
+   },
+   "driving_direction_min_progress_m": 0.0,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 200,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -6.348126394378487,
+     "mean_speed": 4.751873970031738
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 1.3146,
+    "log_arc_m": 72.0
+   }
+  },
+  "apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag/carla/g1/replays_zlib/apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 9.526,
+    "first_step_disp_m": 0.9421,
+    "first_step_ratio": 0.989,
+    "first_step_checked": true,
+    "stamp": {
+     "accel_long": -2.1961161023468154,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": -0.8213977217674255,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 9.52602958843893,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2114191,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": 6.454977035522461,
+     "vy": -7.005605697631836,
+     "x": -54.05440139770508,
+     "y": 25.030437469482422,
+     "yaw_rate": 0.015758275750901166,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag",
+   "valid": true,
+   "reason": null,
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [
+    "time_to_collision_within_bound: ttc_within_bound returned None"
+   ],
+   "speed_limit_compliance": 1.0,
+   "driving_direction_compliance": 1.0,
+   "ego_is_making_progress": 1.0,
+   "no_ego_at_fault_collisions": 1.0,
+   "drivable_area_compliance": 1.0,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": 0.0,
+   "ego_progress_along_expert_route": 1.0,
+   "route_arc_m": 92.193,
+   "log_arc_m": 92.586,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "n_frames_scored": 200,
+   "max_ego_route_offset_m": 30.12,
+   "offroad_frames": 0,
+   "offroad_frame0": false,
+   "comfort_failed_checks": [
+    "lon_acceleration"
+   ],
+   "comfort_checks": {
+    "lon_acceleration": {
+     "low": -4.05,
+     "high": 2.4,
+     "within": false,
+     "violating_frames": [
+      196,
+      197,
+      198,
+      199
+     ],
+     "worst_frame": 198,
+     "worst_value": 2.546199800712721
+    },
+    "lat_acceleration": {
+     "low": -4.89,
+     "high": 4.89,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 123,
+     "worst_value": 1.788611389696598
+    },
+    "lon_jerk": {
+     "low": -4.13,
+     "high": 4.13,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 107,
+     "worst_value": 2.630387737515516
+    },
+    "mag_jerk": {
+     "low": -8.37,
+     "high": 8.37,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 199,
+     "worst_value": 2.4812328847179224
+    },
+    "yaw_rate": {
+     "low": -0.95,
+     "high": 0.95,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 126,
+     "worst_value": 0.32690033316612177
+    },
+    "yaw_acceleration": {
+     "low": -1.93,
+     "high": 1.93,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 130,
+     "worst_value": -0.7921946900231518
+    }
+   },
+   "speed_limit_detail": {
+    "score": 1.0,
+    "max_overspeed_mps": 0.0,
+    "frames_over": 0,
+    "frames_with_limit": 200,
+    "n_frames": 200
+   },
+   "driving_direction_min_progress_m": 0.0,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 200,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 36,
+     "attained_moving@2": 36,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -4.935463672280312,
+     "mean_speed": 6.164535999298096
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 1.3244,
+    "log_arc_m": 92.6
+   }
+  },
+  "apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag/carla/g1/replays_zlib/apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 4.1292,
+    "first_step_disp_m": 0.409,
+    "first_step_ratio": 0.9904,
+    "first_step_checked": true,
+    "stamp": {
+     "accel_long": -0.7144256015130311,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": 2.6982016563415527,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 4.129181544880781,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2115244,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": -3.732095718383789,
+     "vy": 1.7668055295944214,
+     "x": 75.39688873291016,
+     "y": -24.039443969726562,
+     "yaw_rate": 0.18424033844112844,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag",
+   "valid": true,
+   "reason": null,
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [
+    "time_to_collision_within_bound: ttc_within_bound returned None"
+   ],
+   "speed_limit_compliance": 1.0,
+   "driving_direction_compliance": 1.0,
+   "ego_is_making_progress": 1.0,
+   "no_ego_at_fault_collisions": 1.0,
+   "drivable_area_compliance": 1.0,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": 1.0,
+   "ego_progress_along_expert_route": 0.7486215568663972,
+   "route_arc_m": 40.474,
+   "log_arc_m": 41.1,
+   "first_removed_frame": 100,
+   "first_invalid_pos_frame": 100,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": 100,
+   "n_frames_scored": 100,
+   "max_ego_route_offset_m": 1.1,
+   "offroad_frames": 0,
+   "offroad_frame0": false,
+   "comfort_failed_checks": [],
+   "comfort_checks": {
+    "lon_acceleration": {
+     "low": -4.05,
+     "high": 2.4,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 21,
+     "worst_value": 0.22824524226598442
+    },
+    "lat_acceleration": {
+     "low": -4.89,
+     "high": 4.89,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 5,
+     "worst_value": 1.9863947592675686
+    },
+    "lon_jerk": {
+     "low": -4.13,
+     "high": 4.13,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 99,
+     "worst_value": -2.2287518461207263
+    },
+    "mag_jerk": {
+     "low": -8.37,
+     "high": 8.37,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 0,
+     "worst_value": 3.1176865191830263
+    },
+    "yaw_rate": {
+     "low": -0.95,
+     "high": 0.95,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 6,
+     "worst_value": 0.5580778121948278
+    },
+    "yaw_acceleration": {
+     "low": -1.93,
+     "high": 1.93,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 0,
+     "worst_value": 0.7989406585692033
+    }
+   },
+   "speed_limit_detail": {
+    "score": 1.0,
+    "max_overspeed_mps": 0.0,
+    "frames_over": 0,
+    "frames_with_limit": 100,
+    "n_frames": 100
+   },
+   "driving_direction_min_progress_m": 0.0,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 100,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -8.05986724615097,
+     "mean_speed": 3.040132999420166
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 345.0864,
+    "log_arc_m": 41.1
+   }
+  },
+  "apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag/carla/g1/replays_zlib/apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 5.7331,
+    "first_step_disp_m": 0.5737,
+    "first_step_ratio": 1.0006,
+    "first_step_checked": true,
+    "stamp": {
+     "accel_long": 0.14651809985303837,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": -0.8062054514884949,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 5.733144114227446,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2116602,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": 3.9564599990844727,
+     "vy": -4.149140357971191,
+     "x": 4.9448442459106445,
+     "y": -1.7788785696029663,
+     "yaw_rate": -0.015142559779546264,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag",
+   "valid": true,
+   "reason": null,
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [
+    "time_to_collision_within_bound: ttc_within_bound returned None"
+   ],
+   "speed_limit_compliance": 1.0,
+   "driving_direction_compliance": 1.0,
+   "ego_is_making_progress": 1.0,
+   "no_ego_at_fault_collisions": 0.0,
+   "drivable_area_compliance": 1.0,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": 0.0,
+   "ego_progress_along_expert_route": 1.0,
+   "route_arc_m": 73.94,
+   "log_arc_m": 74.402,
+   "first_removed_frame": 111,
+   "first_invalid_pos_frame": 111,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": 111,
+   "n_frames_scored": 111,
+   "max_ego_route_offset_m": 1.15,
+   "offroad_frames": 0,
+   "offroad_frame0": false,
+   "comfort_failed_checks": [
+    "lon_acceleration"
+   ],
+   "comfort_checks": {
+    "lon_acceleration": {
+     "low": -4.05,
+     "high": 2.4,
+     "within": false,
+     "violating_frames": [
+      99
+     ],
+     "worst_frame": 99,
+     "worst_value": -4.068302311003208
+    },
+    "lat_acceleration": {
+     "low": -4.89,
+     "high": 4.89,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 74,
+     "worst_value": 0.6707301130518317
+    },
+    "lon_jerk": {
+     "low": -4.13,
+     "high": 4.13,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 91,
+     "worst_value": -3.2790854709622046
+    },
+    "mag_jerk": {
+     "low": -8.37,
+     "high": 8.37,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 110,
+     "worst_value": -2.8687383889879574
+    },
+    "yaw_rate": {
+     "low": -0.95,
+     "high": 0.95,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 110,
+     "worst_value": 0.2155725445066181
+    },
+    "yaw_acceleration": {
+     "low": -1.93,
+     "high": 1.93,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 107,
+     "worst_value": 0.5084923335484035
+    }
+   },
+   "speed_limit_detail": {
+    "score": 1.0,
+    "max_overspeed_mps": 0.0,
+    "frames_over": 0,
+    "frames_with_limit": 111,
+    "n_frames": 111
+   },
+   "driving_direction_min_progress_m": 0.0,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 111,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -4.317591093681954,
+     "mean_speed": 6.782409191131592
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 191.1735,
+    "log_arc_m": 74.4
+   }
+  },
+  "apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag/carla/g1/replays_zlib/apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 6.3864,
+    "first_step_disp_m": 0.6412,
+    "first_step_ratio": 1.004,
+    "first_step_checked": true,
+    "stamp": {
+     "accel_long": 1.0321453871899902,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": -0.8224976062774658,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 6.3863754355287945,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2117839,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": 4.3377156257629395,
+     "vy": -4.687218189239502,
+     "x": -21.688352584838867,
+     "y": -8.626331329345703,
+     "yaw_rate": -0.002726912457839959,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag",
+   "valid": true,
+   "reason": null,
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [
+    "time_to_collision_within_bound: ttc_within_bound returned None"
+   ],
+   "speed_limit_compliance": 1.0,
+   "driving_direction_compliance": 1.0,
+   "ego_is_making_progress": 1.0,
+   "no_ego_at_fault_collisions": 1.0,
+   "drivable_area_compliance": 1.0,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": 1.0,
+   "ego_progress_along_expert_route": 1.0,
+   "route_arc_m": 40.45,
+   "log_arc_m": 41.064,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "n_frames_scored": 200,
+   "max_ego_route_offset_m": 19.92,
+   "offroad_frames": 0,
+   "offroad_frame0": false,
+   "comfort_failed_checks": [],
+   "comfort_checks": {
+    "lon_acceleration": {
+     "low": -4.05,
+     "high": 2.4,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 61,
+     "worst_value": 1.3867024835199118
+    },
+    "lat_acceleration": {
+     "low": -4.89,
+     "high": 4.89,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 76,
+     "worst_value": 1.7554640248417854
+    },
+    "lon_jerk": {
+     "low": -4.13,
+     "high": 4.13,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 67,
+     "worst_value": -2.6160479147386333
+    },
+    "mag_jerk": {
+     "low": -8.37,
+     "high": 8.37,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 71,
+     "worst_value": 2.0196291794285517
+    },
+    "yaw_rate": {
+     "low": -0.95,
+     "high": 0.95,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 105,
+     "worst_value": 0.40734824538230896
+    },
+    "yaw_acceleration": {
+     "low": -1.93,
+     "high": 1.93,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 82,
+     "worst_value": -0.8423473153795555
+    }
+   },
+   "speed_limit_detail": {
+    "score": 1.0,
+    "max_overspeed_mps": 0.0,
+    "frames_over": 0,
+    "frames_with_limit": 176,
+    "n_frames": 200
+   },
+   "driving_direction_min_progress_m": 0.0,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 24,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 176,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -7.149625589224425,
+     "mean_speed": 3.9503748416900635
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 1.7613,
+    "log_arc_m": 41.1
+   }
+  },
+  "apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag/carla/g1/replays_zlib/apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 0.0138,
+    "first_step_disp_m": null,
+    "first_step_ratio": null,
+    "first_step_checked": false,
+    "stamp": {
+     "accel_long": -0.040016974645354315,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": 2.9105441570281982,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 0.013798648570073999,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2119159,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": 0.008441803976893425,
+     "vy": 0.010915065184235573,
+     "x": -117.9046859741211,
+     "y": -224.72438049316406,
+     "yaw_rate": -0.0021290778796512204,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag",
+   "valid": false,
+   "reason": "degenerate_route",
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [],
+   "speed_limit_compliance": null,
+   "driving_direction_compliance": null,
+   "ego_is_making_progress": null,
+   "no_ego_at_fault_collisions": null,
+   "drivable_area_compliance": null,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": null,
+   "ego_progress_along_expert_route": null,
+   "route_arc_m": 0.656,
+   "log_arc_m": 1.198,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 200,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -3.5898209465993567,
+     "mean_speed": 0.6101788878440857
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 10.1691,
+    "log_arc_m": 1.2
+   }
+  },
+  "apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag/carla/g1/replays_zlib/apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 0.0067,
+    "first_step_disp_m": null,
+    "first_step_ratio": null,
+    "first_step_checked": false,
+    "stamp": {
+     "accel_long": 0.08450309516986089,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": -1.7912240028381348,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 0.006746274980290459,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2120430,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": -0.0003518762532621622,
+     "vy": 0.0067370920442044735,
+     "x": -133.71148681640625,
+     "y": -235.9496307373047,
+     "yaw_rate": -0.00033020972713515567,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag",
+   "valid": false,
+   "reason": "degenerate_route",
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [],
+   "speed_limit_compliance": null,
+   "driving_direction_compliance": null,
+   "ego_is_making_progress": null,
+   "no_ego_at_fault_collisions": null,
+   "drivable_area_compliance": null,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": null,
+   "ego_progress_along_expert_route": null,
+   "route_arc_m": 0.228,
+   "log_arc_m": 1.241,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 200,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 41,
+     "attained_moving@2": 41,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -3.308454437991604,
+     "mean_speed": 0.8915452361106873
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 14.2643,
+    "log_arc_m": 1.2
+   }
+  },
+  "apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag": {
+   "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag.bin",
+   "replay": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag/carla/g1/replays_zlib/apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag__seed_2395910830582153215__episode_000000.replay.zlib",
+   "eval_dir": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/v9/eval_v8/CH16x/apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag",
+   "harness_gate": {
+    "ok": true,
+    "failures": [],
+    "resolved_dt": 0.1,
+    "collision_behavior": "ignore",
+    "offroad_behavior": "ignore",
+    "action_selection": "mean",
+    "hook_version": 1,
+    "stamp_valid": 1,
+    "v_log": 6.8601,
+    "first_step_disp_m": 0.6878,
+    "first_step_ratio": 1.0027,
+    "first_step_checked": true,
+    "stamp": {
+     "accel_long": 0.7282947229563083,
+     "accel_long_source": "drive.h:716-724",
+     "dt": 0.1,
+     "heading": 2.3071253299713135,
+     "hook_version": 1,
+     "init_step": 0,
+     "log_dt": 0.10000000149011612,
+     "log_v": 6.860145508680306,
+     "map": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1fix/artifacts/g1/scenarios_v9/apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag.bin",
+     "num_envs": 1,
+     "other_pids": [],
+     "pid": 2122287,
+     "recompute_observations": true,
+     "valid": 1,
+     "vx": -4.62014627456665,
+     "vy": 5.071079254150391,
+     "x": 53.290626525878906,
+     "y": -6.892253875732422,
+     "yaw_rate": 0.008947849140348298,
+     "z": 0.0
+    }
+   },
+   "scenario": "apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag",
+   "valid": true,
+   "reason": null,
+   "n_frames": 200,
+   "dt": 0.1,
+   "score": null,
+   "deviations": [
+    "progress: route = the bin lane sequence (agents[0]['route'] = lane ids) concatenated into one centreline polyline; the devkit walks per-roadblock baselines with a map API (ego_progress_along_expert_route.py:132-159). Poses far off the polyline are still projected to the nearest route point (a devkit pose outside every route roadblock adds 0 progress for that frame).",
+    "progress: frames with an INVALID / removed ego position are skipped and add 0 progress; the devkit has no removed-ego analogue.",
+    "progress: the route doc B.2 draft said 'monotone max reached arc length'; the devkit sums signed per-frame deltas (:234), so that is what is computed -- a net backward move lowers the ratio.",
+    "progress / expert: the expert trajectory is the bin log columns of agent 0 over the replay window, not a scenario API expert trajectory.",
+    "comfort: acceleration input = kernel agent_f32 accel_long / accel_lat (the sim's own dynamics state, drive.h move_dynamics), the analogue of devkit dynamic_car_state.center_acceleration_2d; magnitude jerk = hypot(accel_long, accel_lat) smoothed (devkit: rear-axle acceleration magnitude). NOT finite-differenced speed: the speed column is float32 quantised to 0.01 m/s and dt=0.1 amplifies that noise into jerk.",
+    "comfort: kernel accelerations are clipped by the dynamics model, which can hide violations the devkit would see from the raw planner output (not verified against the kernel limits).",
+    "comfort: the Savitzky-Golay filter is re-implemented in numpy (scipy not imported); it reproduces scipy.signal.savgol_filter(mode='interp', default centre) to 1e-13 for the four devkit filters on signals of 3..200 samples with scipy 1.17.1. The scipy version on the devkit host was not checked.",
+    "speed_limit_compliance: limit = bin lane table of the lane index in agent_i32 col 6 (same B2 bypass as scripts/g1_eval.py attainment_with_bin_limits); the devkit takes max speed limit of the ego's lane or of the connector's incoming + outgoing lanes (speed_limit_compliance.py:124-131). No lane / no limit = no violation, as the devkit. max_violation_threshold 1.0 is declared in the yaml but never read by the devkit metric, so any overspeed > 0 scores below 1.",
+    "driving_direction_compliance: progress is measured along the expert route polyline, not along the ego's driven lane baselines with resets at lane changes (driving_direction_compliance.py:70-94).",
+    "drivable_area_compliance: kernel metrics_f32 offroad flag over all frames; the devkit tests the 4 ego corners against the drivable-area polygons with a 0.3 m tolerance (drivable_area_compliance.py:68-85). The kernel flag has no such tolerance (stricter); whether it changes with offroad_behavior is not verified here.",
+    "no_ego_at_fault_collisions: 0 if at_fault else 1. The devkit score is the product over VRU / vehicle / object of 0 (count > threshold), 0.5 (count == threshold), 1 (no_ego_at_fault_collisions.py:213-234); the collision contract returns a boolean, so the count-based 0.5 tier is not represented.",
+    "validity (degenerate_route / stationary_log) is a G1 harness convention, not a devkit metric: an invalid scenario gets no metric values and no score."
+   ],
+   "notes": [
+    "time_to_collision_within_bound: ttc_within_bound returned None"
+   ],
+   "speed_limit_compliance": 1.0,
+   "driving_direction_compliance": 1.0,
+   "ego_is_making_progress": 1.0,
+   "no_ego_at_fault_collisions": 1.0,
+   "drivable_area_compliance": 1.0,
+   "time_to_collision_within_bound": null,
+   "ego_is_comfortable": 0.0,
+   "ego_progress_along_expert_route": 0.7382059313639893,
+   "route_arc_m": 124.737,
+   "log_arc_m": 124.289,
+   "first_removed_frame": null,
+   "first_invalid_pos_frame": null,
+   "frame0_invalid_pos": false,
+   "ego_retired_frame": null,
+   "n_frames_scored": 200,
+   "max_ego_route_offset_m": 1.49,
+   "offroad_frames": 0,
+   "offroad_frame0": false,
+   "comfort_failed_checks": [
+    "lon_acceleration"
+   ],
+   "comfort_checks": {
+    "lon_acceleration": {
+     "low": -4.05,
+     "high": 2.4,
+     "within": false,
+     "violating_frames": [
+      165,
+      166,
+      167
+     ],
+     "worst_frame": 166,
+     "worst_value": 2.5567576996982098
+    },
+    "lat_acceleration": {
+     "low": -4.89,
+     "high": 4.89,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 93,
+     "worst_value": 1.2509746123105288
+    },
+    "lon_jerk": {
+     "low": -4.13,
+     "high": 4.13,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 173,
+     "worst_value": -3.677741030896348
+    },
+    "mag_jerk": {
+     "low": -8.37,
+     "high": 8.37,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 160,
+     "worst_value": 2.045313468582362
+    },
+    "yaw_rate": {
+     "low": -0.95,
+     "high": 0.95,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 107,
+     "worst_value": -0.28315997123717995
+    },
+    "yaw_acceleration": {
+     "low": -1.93,
+     "high": 1.93,
+     "within": true,
+     "violating_frames": [],
+     "worst_frame": 109,
+     "worst_value": 0.6591320037841939
+    }
+   },
+   "speed_limit_detail": {
+    "score": 1.0,
+    "max_overspeed_mps": 0.0,
+    "frames_over": 0,
+    "frames_with_limit": 200,
+    "n_frames": 200
+   },
+   "driving_direction_min_progress_m": 0.0,
+   "dt_source": "default 0.1 (= log_dt); replay header has no dt",
+   "legacy_v7_fields": {
+    "attainment": {
+     "steps_active": 200,
+     "steps_no_lane": 0,
+     "steps_missing_lane_limit": 0,
+     "steps_capped_limit": 0,
+     "steps_included": 200,
+     "attained@0.5": 0,
+     "attained_moving@0.5": 0,
+     "attained@1": 0,
+     "attained_moving@1": 0,
+     "attained@2": 0,
+     "attained_moving@2": 0,
+     "attainment@1.0": 0.0,
+     "mean_deficit_mps": -6.4726327753067014,
+     "mean_speed": 4.6273674964904785
+    },
+    "collision": {
+     "ego_forward_steps": 0,
+     "bg_intrusion_steps": 0,
+     "collision_steps": 0,
+     "collided_bg": [],
+     "any_collision": false,
+     "attribution": "log-replay background never yields; bg_intrusion bucket is the pseudo-collision share (glm r1)"
+    },
+    "route_progress_vs_safedriver": 0.7408,
+    "log_arc_m": 124.3
+   }
+  }
+ }
+}

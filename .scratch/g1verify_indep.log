@@ -1,0 +1,114 @@
+## ENV 11-27 00:29:02
+cwd /media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1verify | realpath(artifacts) /media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1verify/artifacts
+git log -> 45e8a08 2026-11-20T10:23:49+08:00 strata distill: G1 typed agents landed, viz delivery gate ruling, lessons +4 (multi-line-replace assert / three-copy discipline / dense bin ids / viz two-door gate) 
+git status -> M scripts/g1_eval.py 
+script g1_eval.py lines 603 md5 e73c17d029 mtime 11-27 00:10
+script g1_metrics.py lines 687 md5 6251fcfb67 mtime 11-27 00:10
+script g1_collision.py lines 309 md5 95072b6ad9 mtime 11-27 00:10
+script g1_eval_run.py lines 200 md5 74fb837488 mtime 11-27 00:10
+g1_collision has 'NOT PORTED: always returns None': True
+pub: as_of 2026-11-27T00:05:47Z mtime 11-27 00:05 sha16 73168937591e0d11 | model model_puffer_drive_001855.pt mtime 11-18 02:08 | newest in models dir model_puffer_drive_001855.pt | n_models 1 | thresholds is None: True
+pub: n_total 10 invalid_harness []
+pub agg n_total/valid/invalid 10 7 3 {'degenerate_route': 3}
+pub agg score=None(n=0) speed_limit_=1.0(n=7) driving_dire=1.0(n=7) ego_is_makin=1.0(n=7) no_ego_at_fa=1.0(n=7) drivable_are=1.0(n=7) time_to_coll=None(n=0) ego_is_comfo=0.8571(n=7) ego_progress=0.8405(n=7)
+pub aggregate vs rows mismatch: none | n_valid 7
+## PUBLIC per bag (independent recomputation from the public replays)
+A apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag T 200 ego_ok 84 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.8278 vlong 8.295 vlat -0.037 vhyp 8.295 r_long 0.9979 r_hyp 0.9979 log_d_r 0.9851 replay_v0/v1 8.295 8.26 | pub d1 0.8278 ratio 0.9979 v_log 8.2954 gate_ok True fail [] valid True None
+B apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag route lanes 1 types [2] arc_m 75.9 gt_len 1 maxgap_m 0.0 | ego_m 65.56 net 65.56 mono 65.56 expert_m 75.87 log_odom_m 76.63 ratio_raw 0.8641 ratio_pub_formula 0.8641 ego/odom 0.8555 | off max_m 0.65 | not-ok frames 116 badpos 116 removed 116 | pub prog 0.8641105468390481 off 0.65 retired 84 n_eval 84 n_frames 200
+C apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 142, 2: 4, 3: 31} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault 1.0 ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag T 200 ego_ok 200 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.0013 vlong -0.006 vlat -0.002 vhyp 0.006 r_long -2.3726 r_hyp 2.2269 log_d_r -16.0548 replay_v0/v1 0.006 0.021 | pub d1 None ratio None v_log 0.006 gate_ok True fail [] valid False degenerate_route
+B apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag route lanes 1 types [2] arc_m 0.1 gt_len 1 maxgap_m 0.0 | ego_m 0.0 net 0.0 mono 0.15 expert_m 0.15 log_odom_m 1.75 ratio_raw 0.0 ratio_pub_formula 1.0 ego/odom 0.0 | off max_m 5.21 | not-ok frames 0 badpos 0 removed 0 | pub prog None off None retired None n_eval None n_frames 200
+C apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any True frames 118 | bg_types {0: 106, 2: 24} ego_box [5.1, 1.9] | kernel {'collision': 131, 'atfault': 49, 'offroad': 0} | pub no_at_fault None ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag T 200 ego_ok 90 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.7282 vlong 7.28 vlat -0.015 vhyp 7.28 r_long 1.0004 r_hyp 1.0004 log_d_r 0.9911 replay_v0/v1 7.28 7.285 | pub d1 0.7282 ratio 1.0004 v_log 7.2796 gate_ok True fail [] valid True None
+B apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag route lanes 1 types [2] arc_m 71.5 gt_len 1 maxgap_m 0.0 | ego_m 61.3 net 61.3 mono 61.3 expert_m 71.44 log_odom_m 72.01 ratio_raw 0.858 ratio_pub_formula 0.858 ego/odom 0.8513 | off max_m 0.33 | not-ok frames 110 badpos 110 removed 110 | pub prog 0.858002609267855 off 0.33 retired 90 n_eval 90 n_frames 200
+C apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 235, 2: 9, 3: 44} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault 1.0 ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag T 200 ego_ok 200 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.942 vlong 9.526 vlat -0.047 vhyp 9.526 r_long 0.9889 r_hyp 0.9889 log_d_r 0.9696 replay_v0/v1 9.526 9.315 | pub d1 0.942 ratio 0.9889 v_log 9.526 gate_ok True fail [] valid True None
+B apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag route lanes 1 types [2] arc_m 92.2 gt_len 1 maxgap_m 0.0 | ego_m 84.15 net 84.15 mono 84.15 expert_m 92.18 log_odom_m 92.59 ratio_raw 0.9129 ratio_pub_formula 0.9129 ego/odom 0.9089 | off max_m 31.85 | not-ok frames 0 badpos 0 removed 0 | pub prog 0.9128835890670189 off 31.85 retired None n_eval 200 n_frames 200
+C apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 37, 2: 12, 3: 18} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault 1.0 ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag T 200 ego_ok 86 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.4086 vlong 4.129 vlat 0.005 vhyp 4.129 r_long 0.9895 r_hyp 0.9895 log_d_r 1.0017 replay_v0/v1 4.129 4.042 | pub d1 0.4086 ratio 0.9895 v_log 4.1292 gate_ok True fail [] valid True None
+B apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag route lanes 1 types [2] arc_m 40.5 gt_len 1 maxgap_m 0.0 | ego_m 30.17 net 30.17 mono 30.17 expert_m 40.47 log_odom_m 41.1 ratio_raw 0.7455 ratio_pub_formula 0.7455 ego/odom 0.7341 | off max_m 1.75 | not-ok frames 114 badpos 114 removed 114 | pub prog 0.7454738572014569 off 1.75 retired 86 n_eval 86 n_frames 200
+C apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 102, 2: 1, 3: 15} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault 1.0 ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag T 200 ego_ok 83 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.5737 vlong 5.733 vlat -0.017 vhyp 5.733 r_long 1.0006 r_hyp 1.0006 log_d_r 1.0007 replay_v0/v1 5.733 5.74 | pub d1 0.5737 ratio 1.0006 v_log 5.7331 gate_ok True fail [] valid True None
+B apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag route lanes 1 types [2] arc_m 73.9 gt_len 1 maxgap_m 0.0 | ego_m 63.61 net 63.61 mono 63.61 expert_m 73.94 log_odom_m 74.4 ratio_raw 0.8603 ratio_pub_formula 0.8603 ego/odom 0.855 | off max_m 0.85 | not-ok frames 117 badpos 117 removed 117 | pub prog 0.8603203097510927 off 0.85 retired 83 n_eval 83 n_frames 200
+C apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 130, 2: 4, 3: 2} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault 1.0 ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag T 200 ego_ok 44 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.6412 vlong 6.386 vlat -0.01 vhyp 6.386 r_long 1.004 r_hyp 1.004 log_d_r 1.0037 replay_v0/v1 6.386 6.438 | pub d1 0.6412 ratio 1.004 v_log 6.3864 gate_ok True fail [] valid True None
+B apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag route lanes 1 types [2] arc_m 40.5 gt_len 1 maxgap_m 0.0 | ego_m 29.94 net 29.94 mono 29.94 expert_m 40.45 log_odom_m 41.06 ratio_raw 0.7402 ratio_pub_formula 0.7402 ego/odom 0.7292 | off max_m 0.85 | not-ok frames 156 badpos 156 removed 156 | pub prog 0.7402230260597402 off 0.85 retired 44 n_eval 44 n_frames 200
+C apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 101, 2: 1, 3: 8} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault 1.0 ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag T 200 ego_ok 200 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.0015 vlong -0.006 vlat -0.013 vhyp 0.014 r_long -2.5892 r_hyp 1.0729 log_d_r -0.0 replay_v0/v1 0.014 0.016 | pub d1 None ratio None v_log 0.0138 gate_ok True fail [] valid False degenerate_route
+B apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag route lanes 1 types [2] arc_m 0.7 gt_len 1 maxgap_m 0.0 | ego_m 0.66 net 0.66 mono 0.66 expert_m 0.65 log_odom_m 1.2 ratio_raw 1.0139 ratio_pub_formula 1.0 ego/odom 0.5482 | off max_m 8.56 | not-ok frames 0 badpos 0 removed 0 | pub prog None off None retired None n_eval None n_frames 200
+C apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 86, 2: 2, 3: 31} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault None ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag T 200 ego_ok 200 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.0003 vlong -0.006 vlat -0.002 vhyp 0.007 r_long -0.5299 r_hyp 0.5103 log_d_r -14.022 replay_v0/v1 0.007 0.0 | pub d1 None ratio None v_log 0.0067 gate_ok True fail [] valid False degenerate_route
+B apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag route lanes 1 types [2] arc_m 0.2 gt_len 1 maxgap_m 0.0 | ego_m 0.23 net 0.23 mono 0.23 expert_m 0.23 log_odom_m 1.24 ratio_raw 1.0 ratio_pub_formula 1.0 ego/odom 0.1841 | off max_m 3.46 | not-ok frames 0 badpos 0 removed 0 | pub prog None off None retired None n_eval None n_frames 200
+C apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any True frames 46 | bg_types {0: 148, 2: 44, 3: 1} ego_box [5.1, 1.9] | kernel {'collision': 93, 'atfault': 30, 'offroad': 0} | pub no_at_fault None ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+A apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag T 200 ego_ok 200 dt 0.1 resolved [(0.1, 'ignore', 'ignore', 'mean')] | seed_err_m 0.0 hd0_deg 0.0 | d1_m 0.6878 vlong 6.86 vlat 0.018 vhyp 6.86 r_long 1.0027 r_hyp 1.0027 log_d_r 0.9851 replay_v0/v1 6.86 6.897 | pub d1 0.6878 ratio 1.0027 v_log 6.8601 gate_ok True fail [] valid True None
+B apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag route lanes 1 types [2] arc_m 124.7 gt_len 1 maxgap_m 0.0 | ego_m 112.18 net 112.18 mono 112.18 expert_m 124.27 log_odom_m 124.29 ratio_raw 0.9027 ratio_pub_formula 0.9027 ego/odom 0.9026 | off max_m 10.33 | not-ok frames 0 badpos 0 removed 0 | pub prog 0.9026975378425268 off 10.33 retired None n_eval 200 n_frames 200
+C apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag veh slots 0 overlap_vehicle: any False frames 0 first None | overlap_any_slot: any False frames 0 | bg_types {0: 160, 2: 2, 3: 11} ego_box [5.1, 1.9] | kernel {'collision': 0, 'atfault': 0, 'offroad': 0} | pub no_at_fault 1.0 ttc None legacy {'ego_forward_steps': 0, 'bg_intrusion_steps': 0, 'collision_steps': 0}
+## STORY apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag (public replay: largest max_ego_route_offset_m in the public table)
+  T 200 ego_ok 200 first_not_ok None badpos 0 removed 0 | off>0.5/1/2/3/5m at frame [23, 40, 49, 54, 64] | max off 31.85 @f 199 | off f0-4 [0.0, 0.02, 0.03, 0.04, 0.04] | total turn ego/log deg 30.5 -1.1
+  route lanes [1297] gt_len 1 gaps>5m []
+  log(expert) off route: max 0.05 first>1m None first>3m None | replay header {'map_name': '/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/g1/scenarios_v7/apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag.bin', 'scenario_id': 'apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag', 'total_agents': 68, 'frames': 200, 'agent_cap': 68, 'agent_goal_radius_field': 12, 'default_goal_radius_meters': 10.0, 'traffic_cap': 1, 'active_count': 1, 'obs_dim': 1291, 'obs_layout': 'agent_dim_frame_delta', 'action_type': 'continuous', 'dynamics_model': 'jerk', 'num_goals': 3, 'reward_conditioning': True, 'obs_slots_partners_n': 20, 'ego_dim': 11, 'reward_coef_count': 19, 'partner_features': 11, 'lane_features': 10, 'lane_speed_limit_idx': 9, 'boundary_features': 6, 'traffic_features': 7, 'lane_count': 70, 'boundary_count': 50, 'traffic_obs_count': 4, 'goal_features': 3, 'road_polyline_count': 1298, 'traffic_static_count': 0}
+  ego lane runs (nearest lane centreline; runs <3 frames merged into the previous):
+   t=0-8 lane=1297 in_route=Y side=R lat=0.02m dh=0.9deg off=0.02m lane_dist=0.02m route_lane=1297 ego_is_exit_of_route_lane=None is_entry=None centre_gap=Nonem
+   t=9-20 lane=270 in_route=N side=L lat=0.24m dh=2.8deg off=0.24m lane_dist=0.22m route_lane=1297 ego_is_exit_of_route_lane=False is_entry=False centre_gap=0.06m
+   t=21-47 lane=1294 in_route=N side=L lat=0.89m dh=1.8deg off=0.89m lane_dist=0.56m route_lane=1297 ego_is_exit_of_route_lane=False is_entry=False centre_gap=0.06m
+   t=48-97 lane=214 in_route=N side=L lat=6.56m dh=15.5deg off=6.56m lane_dist=3.35m route_lane=1297 ego_is_exit_of_route_lane=False is_entry=False centre_gap=3.14m
+   t=98-138 lane=575 in_route=N side=L lat=14.55m dh=60.3deg off=14.55m lane_dist=3.29m route_lane=1297 ego_is_exit_of_route_lane=False is_entry=False centre_gap=17.45m
+   t=139-150 lane=574 in_route=N side=L lat=20.69m dh=67.4deg off=20.69m lane_dist=0.8m route_lane=1297 ego_is_exit_of_route_lane=False is_entry=False centre_gap=20.5m
+   t=151-161 lane=573 in_route=N side=L lat=23.91m dh=75.0deg off=23.91m lane_dist=0.78m route_lane=1297 ego_is_exit_of_route_lane=False is_entry=False centre_gap=23.89m
+   t=162-199 lane=572 in_route=N side=L lat=29.45m dh=53.2deg off=29.45m lane_dist=2.59m route_lane=1297 ego_is_exit_of_route_lane=False is_entry=False centre_gap=27.06m
+  log lane runs (lane, t0, t1): [(1297, 0, 46), (215, 47, 49), (1297, 50, 199)]
+   t=0 ego=(-54.1,25.0) h=-47.1 v=9.53 s=0.0 off=0.0 lane=1297 | log=(-54.1,25.0) d_ego_log=0.0
+   t=18 ego=(-43.3,14.4) h=-44.1 v=7.98 s=15.1 off=0.38 lane=1297 | log=(-42.0,12.5) d_ego_log=2.3
+   t=36 ego=(-32.5,3.9) h=-43.6 v=8.69 s=30.2 off=0.84 lane=1294 | log=(-29.9,-0.1) d_ego_log=4.7
+   t=54 ego=(-20.0,-6.0) h=-33.6 v=8.89 s=45.9 off=3.08 lane=214 | log=(-17.9,-12.8) d_ego_log=7.1
+   t=72 ego=(-7.5,-14.0) h=-30.0 v=7.29 s=60.4 off=6.64 lane=214 | log=(-6.6,-24.5) d_ego_log=10.5
+   t=90 ego=(1.5,-19.0) h=-30.0 v=4.2 s=70.3 off=9.62 lane=-1 | log=(3.6,-34.8) d_ego_log=15.9
+   t=108 ego=(6.5,-20.1) h=14.7 v=2.11 s=74.6 off=12.42 lane=575 | log=(10.0,-41.3) d_ego_log=21.5
+   t=126 ego=(10.4,-18.7) h=13.9 v=2.7 s=76.4 off=16.18 lane=575 | log=(10.0,-41.3) d_ego_log=22.6
+   t=144 ego=(15.2,-17.4) h=21.4 v=2.87 s=78.8 off=20.53 lane=574 | log=(10.0,-41.3) d_ego_log=24.5
+   t=162 ego=(19.8,-14.9) h=33.1 v=2.82 s=80.4 off=25.6 lane=573 | log=(10.0,-41.3) d_ego_log=28.2
+   t=180 ego=(23.8,-12.9) h=9.2 v=2.06 s=81.7 off=29.79 lane=572 | log=(10.0,-41.3) d_ego_log=31.6
+   t=199 ego=(26.9,-13.1) h=-16.6 v=1.43 s=84.2 off=31.85 lane=572 | log=(10.0,-41.3) d_ego_log=32.9
+## VERIFY (rerun table)
+waited_s 360.0 | rerun started True | log exists True
+rerun log: n_lines 12 last3 ['[E3] apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag: valid=True reason=None d1=0.6878m ratio=1.0027 dt=0.1 stamp_v=1', '[done] -> /home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1verify/artifacts/g1/verify/g1_results_v8_E3_verify.json  n_valid=7/10 invalid_harness=0', 'RC=0']
+ver: as_of 2026-11-27T00:34:51Z mtime 11-27 00:34 | model /home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t5-E3_lane_progv1-4x/ckpt/E3_lane_progv1/models/model_puffer_drive_001855.pt | n_total 10 invalid_harness []
+ver agg n_total/valid/invalid 10 7 3 {'degenerate_route': 3}
+ver agg score=None(n=0) speed_limit_=1.0(n=7) driving_dire=1.0(n=7) ego_is_makin=1.0(n=7) no_ego_at_fa=1.0(n=7) drivable_are=1.0(n=7) time_to_coll=None(n=0) ego_is_comfo=0.8571(n=7) ego_progress=0.8405(n=7)
+ver aggregate vs rows mismatch: none | n_valid 7
+D apollo__white-rhino-2979.20260630.simple.1782813587-1782813607.bag gate_ok True fail [] d1 0.8278 ratio 0.9979 dt 0.1 action_selection mean valid True None | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1497284, 1624150)}
+   replay pub|ver: same_sha True sizes 343634 343634 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-2991.20260419.simple.1776589640-1776589660.bag gate_ok True fail [] d1 None ratio None dt 0.1 action_selection mean valid False degenerate_route | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1500455, 1626944)}
+   replay pub|ver: same_sha True sizes 360893 360893 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-2996.20260525.simple.1779673394-1779673414.bag gate_ok True fail [] d1 0.7282 ratio 1.0004 dt 0.1 action_selection mean valid True None | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1502935, 1629329)}
+   replay pub|ver: same_sha True sizes 562826 562826 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-3002.20260510.simple.1778403239-1778403259.bag gate_ok True fail [] d1 0.942 ratio 0.9889 dt 0.1 action_selection mean valid True None | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1507322, 1632465)}
+   replay pub|ver: same_sha True sizes 281264 281264 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-3016.20260604.simple.1780569753-1780569773.bag gate_ok True fail [] d1 0.4086 ratio 0.9895 dt 0.1 action_selection mean valid True None | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1509291, 1634231)}
+   replay pub|ver: same_sha True sizes 307961 307961 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-3038.20260625.simple.1782377033-1782377053.bag gate_ok True fail [] d1 0.5737 ratio 1.0006 dt 0.1 action_selection mean valid True None | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1512067, 1636344)}
+   replay pub|ver: same_sha True sizes 284832 284832 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-3046.20260618.simple.1781777382-1781777402.bag gate_ok True fail [] d1 0.6412 ratio 1.004 dt 0.1 action_selection mean valid True None | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1515037, 1638588)}
+   replay pub|ver: same_sha True sizes 218812 218812 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-3049.20260726.simple.1785058567-1785058587.bag gate_ok True fail [] d1 None ratio None dt 0.1 action_selection mean valid False degenerate_route | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1517803, 1640510)}
+   replay pub|ver: same_sha True sizes 325232 325232 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-3063.20260728.simple.1785243144-1785243164.bag gate_ok True fail [] d1 None ratio None dt 0.1 action_selection mean valid False degenerate_route | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1521174, 1642557)}
+   replay pub|ver: same_sha True sizes 516192 516192 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+D apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag gate_ok True fail [] d1 0.6878 ratio 1.0027 dt 0.1 action_selection mean valid True None | pub|ver diffs: none
+   stamp diffs pub|ver: {'pid': (1524717, 1645041)}
+   replay pub|ver: same_sha True sizes 421935 421935 ego_xy_diff {'n': [200, 200], 'max': 0.0, 'f>1mm': None, 'f>1cm': None, 'f>10cm': None, 'f>1m': None, 'hdr_dt': [None, None]}
+## ERRORS none
+wrote /media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1verify/artifacts/g1/verify/indep_recalc.json
+RC=0
+[E3] apollo__white-rhino-3158.20260702.simple.1782984009-1782984029.bag: valid=True reason=None d1=0.6878m ratio=1.0027 dt=0.1 stamp_v=1
+[done] -> /home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/g1verify/artifacts/g1/verify/g1_results_v8_E3_verify.json  n_valid=7/10 invalid_harness=0
+RC=0

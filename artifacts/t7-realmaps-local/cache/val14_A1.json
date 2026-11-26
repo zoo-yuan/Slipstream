@@ -1,0 +1,116 @@
+{
+  "label": "RM_n3l1_vegas",
+  "table": {
+    "score": {
+      "value": 0.30508712000163973,
+      "numerator": 77.79721560041813,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "speed_limit_compliance": {
+      "value": 0.9984503401847546,
+      "numerator": 254.60483674711242,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "driving_direction_compliance": {
+      "value": 0.9705882352941176,
+      "numerator": 247.5,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_is_making_progress": {
+      "value": 0.49411764705882355,
+      "numerator": 126.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "no_ego_at_fault_collisions": {
+      "value": 0.6725490196078432,
+      "numerator": 171.5,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "drivable_area_compliance": {
+      "value": 0.7529411764705882,
+      "numerator": 192.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "time_to_collision_within_bound": {
+      "value": 0.592156862745098,
+      "numerator": 151.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_is_comfortable": {
+      "value": 0.5764705882352941,
+      "numerator": 147.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_progress_along_expert_route": {
+      "value": 0.3651648895424583,
+      "numerator": 93.11704683332687,
+      "denominator": 255,
+      "non_null": 255
+    }
+  },
+  "coverage": {
+    "expected": 255,
+    "found": 255,
+    "missing": [],
+    "unexpected": []
+  },
+  "duplicates": {
+    "policy": "error",
+    "duplicate_tokens": [],
+    "dropped": 0,
+    "conflicts": {},
+    "scenario_score_check_max_abs_diff": 0.0,
+    "sources": [
+      {
+        "run": "2026.11.26.23.46.02",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_n3l1-final-backup/models/model_puffer_drive_001855.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas/shard_0/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.26.23.46.02/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.26.23.46.02.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas/shard_0"
+      },
+      {
+        "run": "2026.11.26.23.46.02",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_n3l1-final-backup/models/model_puffer_drive_001855.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas/shard_1/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.26.23.46.02/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.26.23.46.02.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas/shard_1"
+      },
+      {
+        "run": "2026.11.26.23.46.02",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_n3l1-final-backup/models/model_puffer_drive_001855.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas/shard_2/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.26.23.46.02/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.26.23.46.02.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas/shard_2"
+      },
+      {
+        "run": "2026.11.27.00.12.11",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_n3l1-final-backup/models/model_puffer_drive_001855.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas_b/shard_0/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.00.12.11/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.00.12.11.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas_b/shard_0"
+      },
+      {
+        "run": "2026.11.27.00.12.11",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_n3l1-final-backup/models/model_puffer_drive_001855.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas_b/shard_1/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.00.12.11/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.00.12.11.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas_b/shard_1"
+      },
+      {
+        "run": "2026.11.27.00.12.11",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/RM_n3l1-final-backup/models/model_puffer_drive_001855.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas_b/shard_2/simulation/closed_loop_reactive_agents_pufferdrive/2026.11.27.00.12.11/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.11.27.00.12.11.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/RM_n3l1_vegas_b/shard_2"
+      }
+    ]
+  }
+}

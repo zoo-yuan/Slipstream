@@ -88,3 +88,41 @@ def test_parallel_rejects_bad_counts(tmp_path, argv, extra):
     proc = subprocess.run(["bash", str(SCRIPT), *argv, str(tmp_path / "out"), *extra, "--dry-run"],
                           capture_output=True, text=True)
     assert proc.returncode == 2 and USAGE in proc.stderr
+
+
+def test_parallel_launch_backgrounds_each_run_and_records_pids(tmp_path):
+    """Real launch path with a stand-in interpreter (prints nothing, sleeps): N detached processes,
+    one log and one out dir each, pids.txt written, a second launch into the root refused."""
+    import os
+    import signal
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    calls = tmp_path / "calls.txt"
+    fake_py = fake_bin / "python"
+    fake_py.write_text(f'#!/bin/bash\necho "$*" >> "{calls}"\nexec sleep 30\n')
+    fake_py.chmod(0o755)
+    ckpt, map_dir, out = tmp_path / "model.pt", tmp_path / "maps", tmp_path / "out"
+    ckpt.write_bytes(b"x")
+    map_dir.mkdir()
+    env = dict(os.environ, PY=str(fake_py), TT_MIN_FREE_GB="0")
+    command = ["bash", str(SCRIPT), str(ckpt), str(map_dir), "4", "2", str(out)]
+    launched = subprocess.run(command, capture_output=True, text=True, env=env)
+    assert launched.returncode == 0, launched.stderr
+    records = [line.split("\t") for line in (out / "pids.txt").read_text().splitlines()]
+    assert [(r[0], r[1]) for r in records] == [("pid", "0"), ("pid", "1")]
+    assert [r[3] for r in records] == [str(out / "run_0"), str(out / "run_1")]
+    try:
+        for _, _, pid, _ in records:
+            os.kill(int(pid), 0)  # still alive after the launcher exited: it was detached
+        argv_lines = calls.read_text().splitlines()
+        assert len(argv_lines) == 2
+        assert "--scenario-offset 0" in argv_lines[0] and f"--out {out / 'run_0'}" in argv_lines[0]
+        assert "--scenario-offset 4" in argv_lines[1] and f"--out {out / 'run_1'}" in argv_lines[1]
+        assert all("--seed 0 --scenario-offset" in line and "--device cpu" in line for line in argv_lines)
+        assert sorted(path.name for path in (out / "logs").iterdir()) == ["run_0.log", "run_1.log"]
+    finally:
+        for _, _, pid, _ in records:  # only the processes this test started
+            os.kill(int(pid), signal.SIGTERM)
+    again = subprocess.run(command, capture_output=True, text=True, env=env)
+    assert again.returncode == 3 and "refusing" in again.stderr

@@ -1,0 +1,206 @@
+{
+  "_comment": "G1 PDM thresholds, each taken from the nuPlan devkit source on lab42 (path root = devkit_root). Written BEFORE the metric code (route doc G / R3). Values this file could not find in the devkit are null with source 'not found'. Consumers: scripts/g1_metrics.py.",
+  "_meta": {
+    "devkit_root": "/media/pc/data2/rino_we/nuplan-devkit",
+    "devkit_commit": "ce3c323 (nuplan-devkit-v1.2-release)",
+    "extracted": "2026-11-26",
+    "planning": "nuplan/planning",
+    "low_level": "nuplan/planning/script/config/common/simulation_metric/low_level",
+    "high_level": "nuplan/planning/script/config/common/simulation_metric/high_level",
+    "metric_common": "nuplan/planning/metrics/evaluation_metrics/common",
+    "state_extractors": "nuplan/planning/metrics/utils/state_extractors.py"
+  },
+  "comfort": {
+    "_semantic": "binary: EgoIsComfortableStatistics.check_ego_is_comfortable = np.all(within_bound_status of the 6 metrics) (metric_common/ego_is_comfortable.py:74-75). within_bound = every frame strictly min < value < max (nuplan/planning/metrics/evaluation_metrics/base/within_bound_metric_base.py:67-72). lat jerk is NOT part of the devkit comfort metric (the list at ego_is_comfortable.py:49-56 has no ego_lat_jerk).",
+    "lon_acceleration": {
+      "min": -4.05,
+      "max": 2.4,
+      "unit": "m/s^2",
+      "source": "low_level/ego_lon_acceleration_statistics.yaml:7 (min_lon_accel), :8 (max_lon_accel); applied in metric_common/ego_lon_acceleration.py:38-39"
+    },
+    "lat_acceleration": {
+      "min": -4.89,
+      "max": 4.89,
+      "unit": "m/s^2",
+      "source": "low_level/ego_lat_acceleration_statistics.yaml:7 (max_abs_lat_accel=4.89, symmetric); metric_common/ego_lat_acceleration.py:53-54"
+    },
+    "lon_jerk": {
+      "min": -4.13,
+      "max": 4.13,
+      "unit": "m/s^3",
+      "source": "low_level/ego_lon_jerk_statistics.yaml:7 (max_abs_lon_jerk=4.13, symmetric); metric_common/ego_lon_jerk.py:36-37"
+    },
+    "mag_jerk": {
+      "min": -8.37,
+      "max": 8.37,
+      "unit": "m/s^3",
+      "source": "low_level/ego_jerk_statistics.yaml:7 (max_abs_mag_jerk=8.37, symmetric); metric_common/ego_jerk.py:36-37"
+    },
+    "yaw_rate": {
+      "min": -0.95,
+      "max": 0.95,
+      "unit": "rad/s",
+      "source": "low_level/ego_yaw_rate_statistics.yaml:7 (max_abs_yaw_rate=0.95, symmetric); metric_common/ego_yaw_rate.py:36-37"
+    },
+    "yaw_acceleration": {
+      "min": -1.93,
+      "max": 1.93,
+      "unit": "rad/s^2",
+      "source": "low_level/ego_yaw_acceleration_statistics.yaml:7 (max_abs_yaw_accel=1.93, symmetric); metric_common/ego_yaw_acceleration.py:36-37"
+    },
+    "lat_jerk": {
+      "min": null,
+      "max": null,
+      "unit": "m/s^3",
+      "source": "not found: low_level/ego_lat_jerk_statistics.yaml declares no threshold and the metric is not in the comfort list (ego_is_comfortable.py:49-56); not evaluated"
+    },
+    "windows": {
+      "acceleration_savgol": {
+        "window_length": 8,
+        "poly_order": 2,
+        "unit": "samples (10 Hz -> 0.8 s)",
+        "source": "state_extractors extract_ego_acceleration defaults window_length=8, poly_order=2 (:191-192), savgol_filter with min(window_length, len) (:214-216)"
+      },
+      "jerk_savgol": {
+        "window_length": 15,
+        "poly_order": 2,
+        "deriv_order": 1,
+        "unit": "samples (10 Hz -> 1.5 s)",
+        "source": "state_extractors extract_ego_jerk defaults deriv_order=1, poly_order=2, window_length=15 (:224-227) fed to approximate_derivatives (:239-245); savgol deriv with delta=mean dt (state_extractors.py:111-113)"
+      },
+      "yaw_rate_savgol": {
+        "window_length": 5,
+        "poly_order": 2,
+        "deriv_order": 1,
+        "unit": "samples (10 Hz -> 0.5 s)",
+        "source": "state_extractors extract_ego_yaw_rate declares window_length=15 (:256) but does NOT pass it to approximate_derivatives (:269-271), so the default window_length=5 (:81) is what the devkit runs with"
+      },
+      "yaw_acceleration_savgol": {
+        "window_length": 5,
+        "poly_order": 3,
+        "deriv_order": 2,
+        "unit": "samples (10 Hz -> 0.5 s)",
+        "source": "metric_common/ego_yaw_acceleration.py:35 passes deriv_order=2, poly_order=3; window_length not passed -> approximate_derivatives default 5 (state_extractors.py:81)"
+      }
+    }
+  },
+  "speed_limit_compliance": {
+    "_semantic": "float in [0,1]: 1.0 if no overspeed frame at all; else 1 - sum(depth_t)*dt/(max_overspeed_value_threshold*duration), floored at 0 (metric_common/speed_limit_compliance.py:174-203). A frame with no lane or no speed-limit data is not a violation (:54-55, :133-140).",
+    "max_violation_threshold": {
+      "value": 1.0,
+      "unit": "m/s",
+      "source": "high_level/speed_limit_compliance_statistics.yaml:7. NOT APPLIED: SpeedLimitComplianceStatistics overrides compute_score and _compute_violation_metric_score (speed_limit_compliance.py:174-203) and never reads this value; any overspeed > 0 m/s already scores < 1"
+    },
+    "max_overspeed_value_threshold": {
+      "value": 2.23,
+      "unit": "m/s",
+      "source": "high_level/speed_limit_compliance_statistics.yaml:8; used at speed_limit_compliance.py:187-189 (floored at 1e-3)"
+    }
+  },
+  "driving_direction_compliance": {
+    "_semantic": "three-level: max_negative_progress_over_interval = abs(min over frames of the summed along-baseline progress over the horizon window); < compliance threshold -> 1.0, < violation threshold -> 0.5, else 0.0 (metric_common/driving_direction_compliance.py:127-133).",
+    "driving_direction_compliance_threshold": {
+      "value": 2.0,
+      "unit": "m",
+      "source": "high_level/driving_direction_compliance_statistics.yaml:8"
+    },
+    "driving_direction_violation_threshold": {
+      "value": 6.0,
+      "unit": "m",
+      "source": "high_level/driving_direction_compliance_statistics.yaml:9"
+    },
+    "time_horizon": {
+      "value": 1.0,
+      "unit": "s",
+      "source": "high_level/driving_direction_compliance_statistics.yaml:10; n_horizon = int(time_horizon/mean dt) samples, window = progress[max(0, ind-n_horizon) : ind+1] (driving_direction_compliance.py:97-100, :124)"
+    }
+  },
+  "ego_is_making_progress": {
+    "_semantic": "binary: ego_progress_along_expert_route ratio >= min_progress_threshold (metric_common/ego_is_making_progress.py:56-58).",
+    "min_progress_threshold": {
+      "value": 0.2,
+      "unit": "ratio",
+      "source": "high_level/ego_is_making_progress_statistics.yaml:7"
+    }
+  },
+  "ego_progress_along_expert_route": {
+    "_semantic": "ratio = sum of the per-frame signed progress deltas along the route baselines for ego and for the expert (:232-241). 0 if ego progress < -score_progress_threshold; else min(1, max(ego, thr)/max(expert, thr)) (metric_common/ego_progress_along_expert_route.py:246-256).",
+    "score_progress_threshold": {
+      "value": 2.0,
+      "unit": "m",
+      "source": "low_level/ego_progress_along_expert_route_statistics.yaml:6 (score_progress_threshold: 2)"
+    }
+  },
+  "drivable_area_compliance": {
+    "_semantic": "binary: score = not far_from_drivable_area (metric_common/drivable_area_compliance.py:164-171, compute_score :146-153); a corner is a violation only once it is >= max_violation_threshold away from the drivable area (:68-85).",
+    "max_violation_threshold": {
+      "value": 0.3,
+      "unit": "m",
+      "source": "high_level/drivable_area_compliance_statistics.yaml:8"
+    }
+  },
+  "time_to_collision_within_bound": {
+    "time_step_size": {
+      "value": 0.1,
+      "unit": "s",
+      "source": "high_level/time_to_collision_within_bound_statistics.yaml:8"
+    },
+    "time_horizon": {
+      "value": 3.0,
+      "unit": "s",
+      "source": "high_level/time_to_collision_within_bound_statistics.yaml:9"
+    },
+    "least_min_ttc": {
+      "value": 0.95,
+      "unit": "s",
+      "source": "high_level/time_to_collision_within_bound_statistics.yaml:10"
+    }
+  },
+  "score": {
+    "_semantic": "per scenario: product of the multiplicative metrics * weighted average of the remaining non-null metrics (nuplan/planning/script/config/simulation/metric_aggregator/closed_loop_reactive_agents_weighted_average.yaml:13-18). Mirrored by scripts/val14_pdm.py scenario_score (weights :74-79, default :80, multiplicative :81-86): values identical.",
+    "metric_weights": {
+      "ego_progress_along_expert_route": {
+        "value": 5.0,
+        "source": "closed_loop_reactive_agents_weighted_average.yaml:7; scripts/val14_pdm.py:75"
+      },
+      "time_to_collision_within_bound": {
+        "value": 5.0,
+        "source": "closed_loop_reactive_agents_weighted_average.yaml:8; scripts/val14_pdm.py:76"
+      },
+      "speed_limit_compliance": {
+        "value": 4.0,
+        "source": "closed_loop_reactive_agents_weighted_average.yaml:9; scripts/val14_pdm.py:77"
+      },
+      "ego_is_comfortable": {
+        "value": 2.0,
+        "source": "closed_loop_reactive_agents_weighted_average.yaml:10; scripts/val14_pdm.py:78"
+      },
+      "default": {
+        "value": 1.0,
+        "source": "closed_loop_reactive_agents_weighted_average.yaml:11; scripts/val14_pdm.py:80"
+      }
+    },
+    "multiple_metrics": {
+      "value": [
+        "no_ego_at_fault_collisions",
+        "drivable_area_compliance",
+        "ego_is_making_progress",
+        "driving_direction_compliance"
+      ],
+      "source": "closed_loop_reactive_agents_weighted_average.yaml:14-18; scripts/val14_pdm.py:81-86"
+    }
+  },
+  "validity": {
+    "_semantic": "not a devkit metric: G1 harness convention (route doc G / task), a scenario that fails these is left out of the driving-metric denominator.",
+    "min_route_arc_m": {
+      "value": 5.0,
+      "unit": "m",
+      "source": "not found in devkit: route doc .scratch/g1fix-route-2026-11-26.md section B.1 / G (degenerate_route: route arc < 5 m)"
+    },
+    "min_log_arc_m": {
+      "value": 5.0,
+      "unit": "m",
+      "source": "not found in devkit: route doc .scratch/g1fix-route-2026-11-26.md section B.1 / G (stationary_log: safe-driver log arc < 5 m)"
+    }
+  }
+}

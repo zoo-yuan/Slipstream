@@ -70,4 +70,4 @@ def test_full_pool_finetune_arm_differs_only_by_init(tmp_path):
     assert ft == mod.ARMS["RM_full"]
     # 全池恢复 E3 配方的限速随机化（zone section 已补），且不再带 RM_n3l1 的显式关闭项语义混淆
     assert mod.ARMS["RM_full"]["env.speed_limit_random_prob"] == 1.0
-    assert mod.ARMS["RM_full"]["env.num_maps"] == 14
+    assert mod.ARMS["RM_full"]["env.num_maps"] == 12

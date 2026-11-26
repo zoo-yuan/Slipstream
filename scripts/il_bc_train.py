@@ -88,7 +88,7 @@ def load_policy(ckpt: str):
     feat = _feat_dims_from_sd(sd)
     policy = ocean_torch.Drive(_StubEnv(cfg.get("env"), feat), **cfg["policy"])
     policy.load_state_dict(sd)
-    policy.eval()
+    policy = policy.to('cuda').eval()
     return policy
 
 
@@ -125,8 +125,9 @@ def build_dataset(bins_dir: Path, replays_dir: Path, out_dir: Path, dt: float = 
                     "h": raw[3].astype(np.float64)}
             labels = label_trajectory(traj, dt=dt)
             H, ch = read_replay_zlib(str(z))
-            obs = np.asarray(ch["obs"], dtype=np.float32)  # (1, D, T)
-            obs = obs[0].T  # (T, D)
+            raw = np.asarray(ch["obs"], dtype=np.float32)  # (slot, D, T) int16-quantized
+            scale = np.asarray(ch["obs_scale"], dtype=np.float32)  # (D,)
+            obs = (raw[0] * scale[:, None]).T  # dequantize -> (T, D) float
             Tm = min(len(labels), obs.shape[0])
             np.savez_compressed(npz, labels=labels[:Tm].astype(np.float32),
                                 obs=obs[:Tm])
@@ -167,8 +168,8 @@ def main():
     for step in range(1, args.steps + 1):
         idx = rng.integers(0, N, size=min(args.batch, N))
         xb, yb = Xt[idx], Yt[idx]
-        out = policy.forward_eval(xb)
-        logits = out[0] if isinstance(out, tuple) else out  # (B, 12) logits or probs
+        fwd = policy.forward_eval(xb)
+        logits = fwd[0] if isinstance(fwd, tuple) else fwd  # (B, 12) logits or probs
         loss = -(yb * F.log_softmax(logits, dim=-1)).sum(-1).mean()
         opt.zero_grad(set_to_none=True); loss.backward(); opt.step()
         if step % 20 == 0 or step == 1:

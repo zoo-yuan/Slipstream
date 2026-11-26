@@ -76,6 +76,7 @@ def run_eval(benchmark, bin_path, model_path, out_dir, scenario_length, num_agen
         "env.sdc_controller=policy",
         "env.non_sdc_controller=replay",
         "env.non_vehicle_controller=replay",
+        "env.speed_limit_random_prob=0",  # G1 scenario bins carry no speed-zone section (v4/v5); E3 checkpoint config asks for randomization
         *(["train.device=cpu", "train.compile=false"] if os.environ.get("G1_CPU") == "1" else []),
         *(["eval.action_selection=mode"] if os.environ.get("G1_ACTION_SELECT") == "mode" else []),
         f"eval.num_agents={num_agents}",

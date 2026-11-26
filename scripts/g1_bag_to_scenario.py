@@ -196,18 +196,32 @@ def _lane_element_indices(elements):
 
 
 def match_route(elements, ego_stream, hop_m=5.0):
-    """Ego trajectory -> lane ELEMENT indices along it.
+    """Ego trajectory -> lane ELEMENT indices along it (v3: strictly monotone).
 
-    Walks ego samples every hop_m of arc length; each sample takes the nearest lane
-    element (min point-to-polyline distance); consecutive duplicates collapse. A
-    sample may snap to an already-seen lane (junction crossing) -- only immediate
-    repeats collapse, keeping re-entries distinguishable downstream.
+    v3 fixes the residual zig-zag (29 reversals across 10 bags after v2's
+    coarse first-tail direction filter):
+      1. per-attach LOCAL tangent check -- the candidate lane's tangent AT the
+         nearest point must agree with the ego displacement (cos > 0), not just
+         the lane's coarse first->tail vector (long curved lanes mispass that);
+      2. monotone arc-length: re-attaching the current lane is legal only if the
+         attachment point advances along that lane; a new lane must not enter
+         "behind" the last attachment's projected position on the route.
     """
     lane_idx = _lane_element_indices(elements)
     if not lane_idx:
         return []
     lanes_xy = {i: np.asarray(elements[i]["xy"], dtype=np.float64).reshape(-1, 2)
                 for i in lane_idx}
+    # per-lane: segment unit tangents + cumulative arc length at segment midpoints
+    lane_tan, lane_s = {}, {}
+    for i, xy in lanes_xy.items():
+        d = np.diff(xy, axis=0)
+        L = np.hypot(d[:, 0], d[:, 1])
+        ok = L > 1e-6
+        t = np.zeros_like(d)
+        t[ok] = d[ok] / L[ok, None]
+        lane_tan[i] = t
+        lane_s[i] = np.concatenate([[0.0], np.cumsum(L)])
     xs = np.asarray(ego_stream["x"], dtype=np.float64)
     ys = np.asarray(ego_stream["y"], dtype=np.float64)
     if len(xs) < 1:
@@ -215,47 +229,50 @@ def match_route(elements, ego_stream, hop_m=5.0):
     seg = np.hypot(np.diff(xs), np.diff(ys))
     cum = np.concatenate([[0.0], np.cumsum(seg)])
     picks = [0]
-    for s in np.arange(hop_m, cum[-1], hop_m):
-        picks.append(int(np.searchsorted(cum, s)))
+    for sv in np.arange(hop_m, cum[-1], hop_m):
+        picks.append(int(np.searchsorted(cum, sv)))
     picks.append(len(xs) - 1)
-    # lane headings for direction filtering (anti zig-zag: reject oncoming /
-    # crossing lanes; reject re-entry to a lane we already left).
-    lanes_dir = {}
-    for i, xy in lanes_xy.items():
-        v = xy[-1] - xy[0]
-        n = float(np.hypot(*v))
-        lanes_dir[i] = v / n if n > 1e-9 else None
-    used = set()
-    route = []
-    prev_k = None
+    route = []          # lane indices
+    attach_s = []       # arc-length of each lane's attachment point (for monotonicity)
+    used_done = set()   # lanes fully behind us: never re-enter
+    prev_pt = None
     for k in picks:
         p = np.array([xs[k], ys[k]])
-        if prev_k is not None and k != prev_k:
-            move = p - np.array([xs[prev_k], ys[prev_k]])
-        else:
-            move = None
-        best_i, best_d = None, None
+        move = (p - prev_pt) if prev_pt is not None else None
+        prev_pt = p
+        best = None  # (dist, lane, seg_idx, s)
         for i in lane_idx:
-            if i in used and (not route or i != route[-1]):
-                continue  # already traversed: re-entry causes the zig-zag folds
-            d = float(np.min(np.hypot(lanes_xy[i][:, 0] - p[0], lanes_xy[i][:, 1] - p[1])))
-            if move is not None and lanes_dir[i] is not None:
-                cos = float(np.dot(lanes_dir[i], move / (np.hypot(*move) + 1e-9)))
-                if cos < 0.0:  # lane runs against ego motion: oncoming/crossing
+            if i in used_done and (not route or i != route[-1]):
+                continue
+            xy = lanes_xy[i]
+            d = xy - p
+            dist = np.hypot(d[:, 0], d[:, 1])
+            j = int(np.argmin(dist))
+            if route and i == route[-1]:
+                # re-attach current lane: must advance along it
+                if lane_s[i][j] <= attach_s[-1]:
                     continue
-            if best_d is None or d < best_d:
-                best_i, best_d = i, d
-        if best_i is not None:
-            if not route or route[-1] != best_i:
-                route.append(best_i)
-                used.add(best_i)
-        prev_k = k
+            if move is not None and len(lane_tan[i]) > j:
+                tan = lane_tan[i][min(j, len(lane_tan[i]) - 1)]
+                if float(np.hypot(*tan)) > 0 and float(np.dot(tan, move)) / (np.hypot(*move) + 1e-9) < 0.0:
+                    continue  # local tangent opposes ego motion
+            cand = (float(dist[j]), i, j, float(lane_s[i][j]))
+            if best is None or cand[0] < best[0]:
+                best = cand
+        if best is None:
+            continue
+        _, li, _, s_along = best
+        if route and li == route[-1]:
+            attach_s[-1] = max(attach_s[-1], s_along)  # advanced within same lane
+            continue
+        # entering a new lane: mark the previous one as done (no re-entry)
+        if route:
+            used_done.add(route[-1])
+        route.append(li)
+        attach_s.append(s_along)
     return route
 
 
-# ---------------------------------------------------------------------------
-# grid resampling + agent columns
-# ---------------------------------------------------------------------------
 def _grid_resample(t, values, t0, T):
     """Sample {t: values} onto the 0.1 s grid [t0, t0+T*0.1); linear interp with
     valid flags; holes <= GAP_FILL_STEPS interpolate, longer holes invalid."""
@@ -280,6 +297,7 @@ def _grid_resample(t, values, t0, T):
             if 1 < b - a <= GAP_FILL_STEPS + 1:
                 valid[a:b] = 1
     return out, valid
+
 
 
 def _agent_entry(agent_id, cols, valid, T, route=(), route_gt_len=0, goal=(0, 0, 0),
@@ -308,7 +326,12 @@ def build_scenario_roads(elements, origin):
     for i, element in enumerate(elements):
         xy = np.asarray(element["xy"], dtype=np.float64).reshape(-1, 2) - origin
         if "exits" not in element:
-            roads.append(nb._road_entry(i, int(element["type"]), xy))
+            r = nb._road_entry(i, int(element["type"]), xy,
+                               speed_limit=(float(element["speed_limit"])
+                                            if element.get("speed_limit") is not None else -1.0))
+            if "widths" not in r and 0 <= int(element["type"]) <= 9 and len(r["x"]):
+                r["widths"] = tuple([FALLBACK_LANE_WIDTH_M] * len(r["x"]))
+            roads.append(r)
             continue
         position_of_key = {elements[j]["key"]: j for j in lane_positions}
         kept = [elements[j]["key"] for j in lane_positions]
@@ -363,7 +386,36 @@ def write_scenario_bin(elements, bag, ego_stream, object_streams, out_path, orig
         "hgt": np.full(T, 1.8),
     }
     ego_valid = np.ones(T, dtype=np.int32)
-    route = match_route(elements, ego_stream, hop_m=hop_m)
+    # v4 route: single SYNTHETIC expert-route lane appended to the elements.
+    # Ground truth = the ego's own future path (resampled every ~8 m of arc
+    # length): zero zig-zag by construction, monotone, and it is exactly the
+    # "expert route" the progress metric should follow (nuPlan semantics).
+    # Lane-graph matching (match_route, v1-v3) is retained only to borrow a
+    # plausible speed limit for the synthetic lane.
+    ego_xy = np.stack([np.asarray(ego_cols["x"], dtype=np.float64),
+                       np.asarray(ego_cols["y"], dtype=np.float64)], axis=1)
+    step = np.hypot(np.diff(ego_xy[:, 0]), np.diff(ego_xy[:, 1]))
+    cum = np.concatenate([[0.0], np.cumsum(step)])
+    keep = [0]
+    for sv in np.arange(8.0, cum[-1], 8.0):
+        keep.append(int(np.searchsorted(cum, sv)))
+    keep.append(len(ego_xy) - 1)
+    keep = sorted(set(keep))
+    # ego_cols is already origin-subtracted (local ENU); elements live in global
+    # map coords and build_scenario_roads subtracts origin once -- undo it here.
+    synth_xy = ego_xy[keep] + np.asarray(origin, dtype=np.float64).reshape(2)
+    ref_route = match_route(elements, ego_stream, hop_m=hop_m)
+    limits = [float(elements[i].get("speed_limit")) for i in ref_route
+              if elements[i].get("speed_limit") is not None]
+    synth_limit = float(np.median(limits)) if limits else LANE_SPEED_LIMIT_MISSING
+    # v7: the route element must be a LANE-type road (the C reset path treats
+    # route members as lanes -- MISC types segfault on missing lane sections).
+    # Full lane fields: exits/entry graph (empty), widths via the build branch,
+    # speed_limit passthrough.
+    elements.append({"xy": synth_xy.copy(), "speed_limit": synth_limit,
+                     "key": f"expert_route_{bag}", "exits": [], "type": LANE_SURFACE_STREET})
+    synth_idx = len(elements) - 1
+    route = [synth_idx]
     goal = (float(ego_cols["x"][-1]), float(ego_cols["y"][-1]), 0.0)
     agents = [_agent_entry(0, ego_cols, ego_valid, T, route=route,
                            route_gt_len=max(1, len(route)), goal=goal,

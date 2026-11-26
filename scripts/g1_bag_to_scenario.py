@@ -36,11 +36,12 @@ from scripts.val14_build_city_bins import build_lane_graph, decimate_polyline  #
 from pufferlib.ocean.cosim import nuplan_bridge as nb
 from pufferlib.ocean.cosim.nuplan_bridge import LANE_SURFACE_STREET
 
-VEHICLE_TYPE = 0
-# Apollo PerceptionObstacle.type -> PufferDrive agent type (0 vehicle, 2 ped, 3 cyclist;
-# nuplan_bridge.py:38 comment pins this mapping). Static kinds (UNKNOWN_UNMOVABLE /
-# TRAFFICCONE / others) go to bin OBJECTS as MISC_UNKNOWN statics, not replayed agents.
-APOLLO_TYPE_TO_AGENT = {5: 0, 3: 2, 4: 3, 0: 0, 1: 0}
+VEHICLE_TYPE = 1  # kernel agent type VEHICLE (pufferlib/ocean/drive/constants.h:27 UNKNOWN 0 / VEHICLE 1 / PEDESTRIAN 2 / CYCLIST 3;
+               # same ids as pufferlib/ocean/cosim/nuplan_bridge._NUPLAN_AGENT_TYPE). Was 0 = UNKNOWN until 2026-11-27:
+               # every Apollo vehicle and the ego were typed UNKNOWN in all G1 scenario bins (verifier finding).
+# Apollo PerceptionObstacle.type -> kernel agent type (VEHICLE 1, PEDESTRIAN 2, CYCLIST 3; constants.h:26-30).
+# Static kinds (UNKNOWN_UNMOVABLE / TRAFFICCONE / others) go to bin OBJECTS as MISC_UNKNOWN statics, not replayed agents.
+APOLLO_TYPE_TO_AGENT = {5: VEHICLE_TYPE, 3: 2, 4: 3, 0: VEHICLE_TYPE, 1: VEHICLE_TYPE}  # Apollo obstacle type -> kernel agent type
 APOLLO_TYPE_STATIC = {2, 6}  # UNKNOWN_UNMOVABLE, TRAFFICCONE; anything unmapped also static  # drive/datatypes.h agent type VEHICLE
 LANE_SPEED_LIMIT_MISSING = -1.0
 FALLBACK_LANE_WIDTH_M = 3.7

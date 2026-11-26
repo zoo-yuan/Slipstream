@@ -410,6 +410,14 @@ def _collision_metrics(frames: dict) -> tuple[float | None, float | None, list[s
     return out[0], out[1], notes
 
 
+def _median_or_zero(values: np.ndarray, axis: int) -> np.ndarray:
+    """Median over axis ignoring non-finite entries; a slice with none at all (a slot never valid) is 0."""
+    values = np.asarray(values, dtype=np.float64)
+    finite = np.isfinite(values)
+    median = np.nanmedian(np.where(finite, values, 0.0), axis=axis)  # no NaN left: nanmedian cannot warn
+    return np.where(np.any(finite, axis=axis), median, 0.0)
+
+
 def _collision_inputs(agent_f32, agent_i32, n_frames: int, dt: float) -> dict:
     """Arrays for the collision contract from the replay chunks (all slots but the ego are 'others')."""
     a32 = agent_f32[:n_frames].astype(np.float64)
@@ -423,12 +431,12 @@ def _collision_inputs(agent_f32, agent_i32, n_frames: int, dt: float) -> dict:
     len_wid = np.where(others_valid[:, :, None], len_wid, np.nan)
     return {
         "ego_xyh": ego_xyh,
-        "ego_len": float(np.nanmedian(a32[:, EGO, F32_LEN])),
-        "ego_wid": float(np.nanmedian(a32[:, EGO, F32_WID])),
+        "ego_len": float(_median_or_zero(a32[:, EGO, F32_LEN], axis=0)),
+        "ego_wid": float(_median_or_zero(a32[:, EGO, F32_WID], axis=0)),
         "ego_speed": np.abs(a32[:, EGO, F32_SPD]),
         "others_xyh": np.where(others_valid[:, :, None], others_xyh, np.nan),
-        "others_len": np.nan_to_num(np.nanmedian(len_wid[:, :, 0], axis=0)),
-        "others_wid": np.nan_to_num(np.nanmedian(len_wid[:, :, 1], axis=0)),
+        "others_len": _median_or_zero(len_wid[:, :, 0], axis=0),
+        "others_wid": _median_or_zero(len_wid[:, :, 1], axis=0),
         "others_speed": np.where(others_valid, np.abs(a32[:, others, F32_SPD]), np.nan),
         "others_types": np.nan_to_num(np.median(i32[:n_frames, others, I32_TYPE].astype(np.float64), axis=0)),
         "dt": dt,

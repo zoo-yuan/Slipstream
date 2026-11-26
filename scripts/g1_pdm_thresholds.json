@@ -112,7 +112,7 @@
     "time_horizon": {
       "value": 1.0,
       "unit": "s",
-      "source": "high_level/driving_direction_compliance_statistics.yaml:10; n_horizon = int(time_horizon/mean dt) samples, window = progress[max(0, ind-n_horizon) : ind+1] (driving_direction_compliance.py:97-100, :124)"
+      "source": "high_level/driving_direction_compliance_statistics.yaml:10; n_horizon = int(time_horizon/mean dt) samples, window = progress[max(0, ind-n_horizon) : ind+1], which holds n_horizon + 1 per-frame deltas = 1.1 s at 10 Hz (driving_direction_compliance.py:97-100, :124)"
     }
   },
   "ego_is_making_progress": {

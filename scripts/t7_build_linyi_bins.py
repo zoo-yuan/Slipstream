@@ -48,6 +48,7 @@ import argparse
 import copy
 import functools
 import json
+import os
 import subprocess
 import sys
 import time
@@ -481,7 +482,9 @@ def validate_in_subprocess(bin_path, result_path, args):
            "--result", str(result_path), "--min-lanes", str(args.min_lanes),
            "--num-agents", str(args.num_agents), "--smoke-steps", str(args.smoke_steps),
            "--smoke-seed", str(args.smoke_seed)]
-    env = dict(**__import__("os").environ, CUDA_VISIBLE_DEVICES="")
+    # Mapping (not **kwargs): the lane overlay already exports CUDA_VISIBLE_DEVICES, and
+    # dict(**os.environ, CUDA_VISIBLE_DEVICES="") raises TypeError on a duplicate key.
+    env = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
     t0 = time.time()
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=args.validate_timeout_s, env=env)

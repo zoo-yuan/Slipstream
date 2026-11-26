@@ -20,6 +20,7 @@ the cap), hence cell_cap=None.
 The validator needs the in-repo kernel (.so) like the other drive unit tests.
 """
 
+import argparse
 import importlib.util
 import json
 import struct
@@ -289,6 +290,22 @@ def test_validate_bin_passes_a_trainable_bin_end_to_end():
     assert 0.0 <= smoke["first_episode"]["spawn_failed"] <= 1.0
     assert smoke["first_episode"]["spawn_reject_offroad"] >= 0.0
     assert set(smoke["env_overrides"]) == {"map_dir", "num_maps", "num_agents", "speed_limit_random_prob"}
+
+
+def test_validate_in_subprocess_runs_with_cuda_visible_devices_already_set(tmp_path, monkeypatch):
+    # The lab42 lane overlay exports CUDA_VISIBLE_DEVICES (empty). The validator child must
+    # override that key, not collide with it: dict(**os.environ, CUDA_VISIBLE_DEVICES="") raised
+    # TypeError there on the first real run (lab42 log logs/build_max1.log, 2026-11-26 23:13:23).
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
+    args = argparse.Namespace(min_lanes=1, num_agents=4, smoke_steps=3, smoke_seed=0,
+                              validate_timeout_s=600.0)
+    result_path = tmp_path / "micro.validate.json"
+    result = t7.validate_in_subprocess(CARLA_TOWN01, result_path, args)  # the trainable bin: all 3 gates must run
+    assert result["passed"], result
+    assert result["validator"]["rc"] == 0 and isinstance(result["validator"]["kernel_errors"], list)
+    assert result["checks"]["smoke"]["steps_run"] >= 3
+    assert json.loads(result_path.read_text())["validator"]["rc"] == 0  # verdict written on disk
+    assert not (CARLA_TOWN01.parent / "opendrive__Town01.validate.json").exists()  # verdict lands in --result
 
 
 def test_validate_bin_rejects_each_gate(micro_bin, cap_overflow_bin, tmp_path):

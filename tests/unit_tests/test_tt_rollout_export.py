@@ -393,3 +393,23 @@ def test_extract_episode_requires_one_constant_ego_slot(tmp_path):
     viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "agent_i32": agent_i32, "obs": obs}, str(path))
     with pytest.raises(ValueError, match="ego obs slot"):
         ttx.extract_episode(path)
+
+
+def test_run_cli_num_maps_matches_the_pool(tmp_path):
+    # The carla benchmark pins env.num_maps=8 (pufferlib/config/evaluation/benchmark.yaml); a 4-map pool was
+    # rejected at init on lab42 (TT-2a first launch, 2026-11-27 00:28): "requests 8 maps but only 4 are available".
+    (tmp_path / "config.yaml").write_text("env:\n  dt: 0.3\n")
+    ckpt = tmp_path / "models" / "model.pt"
+    ckpt.parent.mkdir()
+    ckpt.write_bytes(b"never loaded: build_eval_command only resolves the path")
+    pool = tmp_path / "pool"
+    pool.mkdir()
+    for i in range(4):
+        (pool / f"m{i}.bin").write_bytes(b"")
+    base = ["--ckpt", str(ckpt), "--num-scenarios", "8", "--scenario-length", "300", "--seed", "7"]
+    items = _run_overrides([*base, "--map-dir", str(pool), "--out", str(tmp_path / "o1")])
+    assert "env.num_maps=4" in items
+    items = _run_overrides([*base, "--map-dir", str(pool / "m0.bin"), "--out", str(tmp_path / "o2")])
+    assert "env.num_maps=1" in items
+    items = _run_overrides([*base, "--map-dir", str(tmp_path / "does-not-exist"), "--out", str(tmp_path / "o3")])
+    assert not [item for item in items if item.startswith("env.num_maps=")]

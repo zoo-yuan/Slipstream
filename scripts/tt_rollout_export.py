@@ -408,6 +408,20 @@ def entropy_nats(logits):
 SHARD_SEED_MODULUS = 2**31  # config_schema.MAX_C_SEED + 1: pufferl's eval.scenario_offset seed arithmetic
 
 
+def _num_maps_overrides(map_dir):
+    """env.num_maps must equal the pool size: the carla benchmark pins 8 (benchmark.yaml) and the config
+    schema rejects a smaller pool at init ("requests 8 maps but only N are available"; lab42, 2026-11-27
+    00:28). A single .bin file -> 1; a directory -> its *.bin count; an unknown path -> no override."""
+    pool = Path(map_dir)
+    if pool.is_file():
+        return ["env.num_maps=1"]
+    if pool.is_dir():
+        n_bins = sum(1 for p in pool.iterdir() if p.name.endswith(".bin"))
+        if n_bins:
+            return [f"env.num_maps={n_bins}"]
+    return []
+
+
 def build_eval_command(ckpt, map_dir, num_scenarios, scenario_length, seed, out_dir, device=None,
                        scenario_offset=0):
     """pufferl eval argv: python -m pufferlib.pufferl eval puffer_drive <benchmark> key=value...
@@ -420,6 +434,7 @@ def build_eval_command(ckpt, map_dir, num_scenarios, scenario_length, seed, out_
         sys.executable, "-m", "pufferlib.pufferl", "eval", "puffer_drive", BENCHMARK,
         f"load_model_path={Path(ckpt).resolve()}",
         f"eval.map_dir={Path(map_dir).resolve()}",
+        *_num_maps_overrides(map_dir),
         f"eval.num_scenarios={num_scenarios}",
         "eval.action_selection=mean",
         "eval.capture_observations=true",

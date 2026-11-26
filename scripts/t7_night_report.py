@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import html
 import json
+import subprocess
 import time
 from pathlib import Path
 
@@ -130,6 +131,11 @@ def main():
         return "待补" if d is None else f((d.get("table", {}).get(c) or {}).get("value"), 4)
 
     per_a1 = J(C / "val14_A1_failure_profile.json") or {}
+    try:
+        ahead = subprocess.run(["git", "rev-list", "--count", "origin/master..master"], capture_output=True, text=True,
+                               cwd=ROOT, check=True).stdout.strip()
+    except Exception:  # noqa: BLE001
+        ahead = "?"
 
     def _v14(label):
         d = J(C / f"val14_{label}.json")
@@ -177,7 +183,7 @@ val14 <b>{v(l1v,'score')}</b>；代价是对 CARLA 的遗忘（clean {carla_rows
 16k 训练帧上的首个轨迹教师<b>未证明有效</b>（验证 CFM MSE 0.49→1.06 过拟合，ADE 全面劣于匀速基线）。20× 数据复验结果见 §4。</div>
 <div class="box warn">
 <b>⑤ owner 决策项</b>：lab42 GPU 驱动降级（22:46 起 nvidia-smi Unknown Error，23:30 起两张卡新进程建不了 CUDA 上下文；已有上下文存活）→ 需重载驱动/重启；
-push origin（本地领先 N 提交）；IL-BC / 124 袋计划的前提（「策略在临沂瘫痪」）已撤销，需重新定位；
+push origin（本地领先 {ahead} 提交，未推；发布权在 owner）；IL-BC / 124 袋计划的前提（「策略在临沂瘫痪」）已撤销，需重新定位；
 self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129/255 不在推进）是否升为主轴。</div>
 
 <h2>0b · 三把尺子一屏对照（E3 / A1 / L1 / L2 / L3）</h2>
@@ -226,6 +232,15 @@ TT-2a 并行导出 ~20× rollout（教师 = A1，768 场景）。</div>
 <li><b>lab42 内存</b>：他人进程 PID 1080732（PufferDrive-Z 目录下 <code>python -</code>，22:07 起）RSS 56→79→99→109GB，全机可用内存归零、ssh 失联约 20 分钟；00:28 OOM killer 杀掉它。我的分片从 8 砍到 3 自保。</li>
 <li><b>子代理 30 分钟硬上限</b>：首波 5 个切片全部超时；之后 ≤20 分钟切片 + 增量落盘，0 损失。</li>
 <li><b>自匹配 kill</b>：今晚 3 次（累计 ≥5）→ 已升格为结构（PID 文件 / 字符类模式），见 <code>docs/lessons.md</code>。</li>
+</ul>
+
+<h2>5b · 未做 / 未验证的验证（如实）</h2>
+<ul>
+<li><b>未做</b>：G1 的 comfort / speed_limit / direction / drivable_area / making_progress 五项未被独立重算（验证者只独立重算了首步闸门 / 进度 / 碰撞）；TTC 无值 → G1 无综合分。</li>
+<li><b>未做</b>：画廊页的浏览器渲染门（本机与 lab42 的 Python 环境均无 playwright 浏览器）；页面由既有 pufferl 渲染器产出，仅过链接门。</li>
+<li><b>不确定</b>：val14 可行驶区 vs 内核 offroad 的代理审计（两方向都不一致，该标志不是判别量）——「bin 保真」只是假说。</li>
+<li><b>未回答</b>：TT-2b（A1 真实地图回放触发 TT-1a 三道完整性守卫；无 ADE）。</li>
+<li><b>口径提醒</b>：in-sim 面与 G1 的样本量（n200 / 7 袋）；L3 读数若为「待补」= 06:20 训练结束后尚未评测完。</li>
 </ul>
 
 <h2>6 · 时间线（lab42 时）</h2>

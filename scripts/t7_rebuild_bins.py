@@ -665,6 +665,7 @@ def main():
     parser.add_argument("--manifest", required=True, help="where to write manifest.json")
     parser.add_argument("--cell-cap", type=int, default=MAX_ENTITIES_PER_CELL)
     parser.add_argument("--zone-max-diag-m", type=float, default=ZONE_MAX_BBOX_DIAG_M)
+    parser.add_argument("--preload-gate", action="store_true", help="also run gate (b) map_cache_preload per bin")
     parser.add_argument("--kernel-gates", action="store_true", help="also run gates (b) preload and (c) env smoke")
     parser.add_argument("--smoke-steps", type=int, default=50)
     parser.add_argument("--overwrite-out", action="store_true", help="allow replacing files this script wrote before")
@@ -689,6 +690,8 @@ def main():
         "zone_max_bbox_diag_m": args.zone_max_diag_m,
         "zone_rule": "same-limit lanes joined through entry/exit links, merged shortest gap first while the "
         "merged bbox diagonal stays <= zone_max_bbox_diag_m; every drive lane gets a zone >= 0",
+        "gates_run": ["a_read_bin"] + (["b_map_cache_preload"] if (args.preload_gate or args.kernel_gates) else [])
+        + (["c_env_smoke"] if args.kernel_gates else []),
         "carla_zone_reference": carla_zone_reference(),
         "bins": {},
     }
@@ -699,7 +702,7 @@ def main():
             entry = rebuild_bin(src, out_dir / name, cap=args.cell_cap, zone_max_bbox_diag_m=args.zone_max_diag_m)
             entry["gate_a_read_bin"] = gate_read_bin(src, out_dir / name, cap=args.cell_cap)
             failed |= not entry["gate_a_read_bin"]["passed"]
-            if args.kernel_gates:
+            if args.kernel_gates or args.preload_gate:
                 entry["gate_b_map_cache_preload"] = gate_preload(out_dir / name)
                 failed |= not entry["gate_b_map_cache_preload"]["passed"]
         except Exception as exc:

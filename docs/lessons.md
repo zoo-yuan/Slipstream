@@ -36,3 +36,4 @@
 - **多行文本 replace 必须 assert**（python str.replace 不命中即静默跳过——本轮连环失配的总根）：任何锚点替换后立即 `assert new in s`。
 - **三副本正源纪律**（worktree/主仓/lab42 直拷并存时）：改动落 worktree → 立即收编主仓 commit → lab42 只从主仓 scp；本轮「主仓无分流版覆盖 lab42 战斗版」事故即违反此序。
 - **bin agents 的 id 必须稠密连续**（id==idx 是 read_bin 硬断言）：过滤/分流后重编 `len(agents)`，背景从 1 起（ego=0）。
+- **armed 前必须清场**（lab42 进程纪律）：每次起长链前先 `pgrep -af` 同类进程并杀净——本轮"连环 armed 不清场"造成 owner 目击 swap/CPU/内存满载（多代 g1_eval CPU 残留叠加）。长链一律 repo 脚本 + 完成后自校验进程数。

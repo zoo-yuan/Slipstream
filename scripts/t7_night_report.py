@@ -102,7 +102,7 @@ def main():
               ("A1", "A1（真实地图从头 972M，n3l1）", "RM_n3l1"),
               ("L1", "L1（E3→真实地图微调 138M）", "RM_n3l1_ft"),
               ("L2", "L2（12 图全池从头 637M）", "RM_full"),
-              ("L3", "L3（E3→12 图全池微调）", "RM_full_ft")]
+              ("L3", "L3（E3→CARLA 8 城 + nuPlan 4 城排练池微调）", "RM_mix_ft")]
     carla_pat = {"E3": str(L / "carla-E3-local-{face}" / "E3" / "carla_fast" / "{face}_n200" / "evaluation_summary.json"),
                  "A1": str(C / "eval-{face}-RM_n3l1" / "RM_n3l1" / "carla_fast" / "{face}_n200" / "evaluation_summary.json"),
                  "L1": str(ROOT / "artifacts/t7-local/RM_n3l1_ft/eval-{face}-RM_n3l1_ft/RM_n3l1_ft/carla_fast/{face}_n200/evaluation_summary.json"),
@@ -125,12 +125,13 @@ def main():
     val14_rows = [val14_row("E3"), val14_row("CH16x"), val14_row("E5"), val14_row("A1"), val14_row("L1"), val14_row("L2"), val14_row("L3")]
     g1_rows = [g1_row("E3"), g1_row("L1"), g1_row("A1"), g1_row("CH16x"), g1_row("L2"), g1_row("L3")]
 
-    e3v, a1v, l1v = (J(C / f"val14_{x}.json") for x in ("E3", "A1", "L1"))
+    e3v, a1v, l1v, l2v, e5v, ch16v = (J(C / f"val14_{x}.json") for x in ("E3", "A1", "L1", "L2", "E5", "CH16x"))
 
     def v(d, c):
         return "待补" if d is None else f((d.get("table", {}).get(c) or {}).get("value"), 4)
 
     per_a1 = J(C / "val14_A1_failure_profile.json") or {}
+    ins = {row[0]: row for row in insim_rows}  # by tag: E3 / A1 / L1 / L2 / L3
     try:
         ahead = subprocess.run(["git", "rev-list", "--count", "origin/master..master"], capture_output=True, text=True,
                                cwd=ROOT, check=True).stdout.strip()
@@ -140,6 +141,13 @@ def main():
     def _v14(label):
         d = J(C / f"val14_{label}.json")
         return None if d is None else (d.get("table", {}).get("score") or {}).get("value")
+
+    def _onroute(label):
+        d = J(C / f"g1_v9_{label}.json")
+        if d is None:
+            return "待补"
+        rows = [r for r in d["rows"].values() if r.get("valid")]
+        return f"{sum(1 for r in rows if (r.get('max_ego_route_offset_m') or 0.0) <= 5.0)}/{len(rows)}"
 
     def _g1(label, col):
         d = J(C / f"g1_v9_{label}.json")
@@ -153,8 +161,10 @@ def main():
         c = carla(carla_pat[tag])
         cross_rows.append([tag, name, f(m(r["clean"], "episode_return")), f(m(r["clean"], "offroad_rate")),
                            f(m(c["clean"], "episode_return")), f(_v14({"E3": "E3", "A1": "A1", "L1": "L1", "L2": "L2", "L3": "L3"}[tag]), 4),
-                           f(_g1(tag, "ego_progress_along_expert_route")), f(_g1(tag, "ego_is_comfortable"))])
-    cross = table(["", "模型", "in-sim 真实地图 return", "in-sim 路外率", "CARLA return", "val14 score(255)", "G1 v9 进度(7)", "G1 v9 舒适(7)"], cross_rows)
+                           f(_g1(tag, "ego_progress_along_expert_route")), f(_g1(tag, "ego_is_comfortable")), _onroute(tag)])
+    for tag, name in (("E5", "E5（owner 剂量臂，E3+progress 抬档，1.85e9 步）"), ("CH16x", "16× 冠军（内部 return 最强 3.51e9 步）")):
+        cross_rows.append([tag, name, "—", "—", "—" if tag == "CH16x" else "4.51（历史，lab42）", f(_v14(tag), 4), f(_g1(tag, "ego_progress_along_expert_route")), f(_g1(tag, "ego_is_comfortable")), _onroute(tag)])
+    cross = table(["", "模型", "in-sim 真实地图 return", "in-sim 路外率", "CARLA return", "val14 score(255)", "G1 v9 进度(7)", "G1 v9 舒适(7)", "G1 v9 沿线袋数"], cross_rows)
     tt = J(C / "tt2b_summary.json")
     tt2b = "待补" if tt is None else html.escape(json.dumps(tt, ensure_ascii=False))
     css = """body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0b0f14;color:#dce4ee;margin:0;padding:24px;max-width:1180px}
@@ -172,11 +182,13 @@ th,td{border:1px solid #1f2a36;padding:4px 8px;text-align:right}th{background:#1
 <b>① G1「E3 在临沂保守瘫痪 = OOD」裁决撤销。</b>七个评测管线缺陷（ego 初速没种入 / 被追尾后锁死 / 退化路线 / dt=0.0667 / 进度指标 / 读错账本 / 车辆类型写成 UNKNOWN），
 修复 + 独立验证（重跑 10/10 零差异）后，E3 在 7 个有效袋上沿专家路线进度 <b>{g1_rows[0][4]}</b>、舒适 <b>{g1_rows[0][6]}</b>（沿线袋数 {g1_rows[0][3].split("，")[0]}）、无有责碰撞、零路外帧。v1–v7 全部 G1 读数作废。</div>
 <div class="box">
-<b>② TerraZero 协议在真实地图上「训得动」，但不等于更强的 planner。</b>A1（零演示、真实地图程序化训练、E3 同配方同预算）训练曲线与 E3 按 epoch 重合；
-in-sim 真实地图 return {insim_rows[2][2]}（E3 {insim_rows[1][2]}）。然而在带外部对手的尺子上 A1 明显更差：
-val14 官方口径 <b>{v(a1v,'score')}</b>（E3 {v(e3v,'score')}）；G1 v9 进度 {g1_rows[2][4]}（E3 {g1_rows[0][4]}；沿线袋数 E3 {g1_rows[0][3].split("，")[0]} vs A1 {g1_rows[2][3].split("，")[0]}）。</div>
+<b>② TerraZero 协议在真实地图上「训得动」，但三个真实地图臂在 val14 上集体崩。</b>A1（零演示、真实地图程序化训练、E3 同配方同预算）训练曲线与 E3 按 epoch 重合；
+L2（12 图全池）训练得更健康（同步数 return −0.04 vs A1 −0.58）。in-sim 真实地图 return：A1 {ins["A1"][2]}、L2 {ins["L2"][2]}（E3 {ins["E3"][2]}）。
+然而 val14 官方口径：E3 <b>{v(e3v,'score')}</b> ｜ A1 <b>{v(a1v,'score')}</b> ｜ L2 <b>{v(l2v,'score')}</b>（L2 在自己训练过的 nuPlan 城市上可行驶区 0.447：141/255 场景违规）。
+→ <b>系统性错位，不是训练不足</b>。两条待验证线索（ADR-0013）：交互密度（整城 bin 上对手太稀，没学会让行/协商）与整城 bin 可行驶区保真（代理审计不确定）。
+E-series 剂量臂 E5 {v(e5v,'score')}、16× 内部 return 冠军 {v(ch16v,'score')} 也都低于 E3：E3 仍是本仓 val14 最高读数。</div>
 <div class="box">
-<b>③ E3 微调（L1，仅 138M 步）</b>in-sim 追平 A1（{insim_rows[3][2]}），G1 v9 进度 {g1_rows[1][4]} / 舒适 {g1_rows[1][6]}，
+<b>③ E3 微调（L1，仅 138M 步）</b>in-sim 追平 A1（{ins["L1"][2]} vs {ins["A1"][2]}），G1 v9 进度 {g1_rows[1][4]} / 舒适 {g1_rows[1][6]}（沿线 {g1_rows[1][3].split("，")[0]}），
 val14 <b>{v(l1v,'score')}</b>；代价是对 CARLA 的遗忘（clean {carla_rows[2][2]}，A1 {carla_rows[1][2]}，E3 {carla_rows[0][2]}）。</div>
 <div class="box note">
 <b>④ 结构（TerraTransfer++ Phase 2）</b>：rollout 导出 → flow-matching 轨迹教师 → 开环评估的骨架已就绪并有测试；
@@ -208,8 +220,9 @@ self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129
 {table(["", "模型"] + [f"{face}:{k}" for face in ("clean", "mix") for k in ("episode_return", "offroad_rate", "num_goals_reached", "avg_speed_per_agent")], carla_rows)}
 <h3>2.3 val14 vegas-255 · 官方 challenge 口径（PDM 加权，reactive；分片并行，与 devkit final_score 行逐位同式）</h3>
 {table(["模型", "n"] + VAL14_COLS, val14_rows)}
-<div class="box">A1 的失败画像（255 场景）：{html.escape(json.dumps(per_a1, ensure_ascii=False)) if per_a1 else '待补'}。
-读法：A1 对 nuPlan 反应式车流「不让 / 不敢走」——self-play 训练里的对手是它自己。</div>
+<div class="box">A1 的失败画像（255 场景）：{html.escape(json.dumps(per_a1, ensure_ascii=False)) if per_a1 else '待补'}。<br>
+L2 的失败画像（255 场景，指标=0 的场景数）：{html.escape(json.dumps((J(C / "val14_L2_failure_profile.json") or {}).get("zero_counts_L2"), ensure_ascii=False))}；不出错的 {((J(C / "val14_L2_failure_profile.json") or {}).get("clean_scenarios_L2") or {}).get("n", "?")} 个场景进度均值 {((J(C / "val14_L2_failure_profile.json") or {}).get("clean_scenarios_L2") or {}).get("mean_progress", "?")}。<br>
+读法：对 nuPlan 反应式车流「不让 / 不敢走」+ 可行驶区大面积违规——self-play 训练里的对手是它自己，且整城 bin 的路内几何与 nuPlan 可行驶区可能不一致。</div>
 
 <h2>3 · 训练臂一览</h2>
 {table(["臂", "初始化", "地图池", "面", "步数", "机器"], [
@@ -217,7 +230,7 @@ self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129
     ["A1 RM_n3l1", "—", "vegas+sg+pitt+临沂-1（无限速随机化）", "16x256", "972,554,240", "lab42 4090"],
     ["L1 RM_n3l1_ft", "E3", "同 A1", "8x96", "137,625,600", "本机 3060（lab42 GPU 降级后转移）"],
     ["L2 RM_full", "—", "12 图全池（4 城 + 临沂 8 簇，带 zone，限速随机化恢复）", "12x80", "636,764,160", "本机 3060"],
-    ["L3 RM_full_ft", "E3", "同 L2", "12x80", "至 06:20", "本机 3060"],
+    ["L3 RM_mix_ft", "E3", "CARLA 8 城 + nuPlan 4 城（排练；带 zone，限速随机化保持）", "12x80", "至 ~05:55（预算 8758s）", "本机 3060"],
 ])}
 
 <h2>4 · 结构：TerraTransfer++ Phase 2（学会规划）</h2>

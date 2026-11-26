@@ -70,6 +70,8 @@ EGO_IDX = 0  # constants.h EGO_IDX
 INVALID_POSITION_M = -10000.0  # constants.h INVALID_POSITION
 SPEED_GUARD_MPS = 0.05  # same tolerance as speed_attainment.load_episode (float16 capture dominates)
 SPEED_GUARD_MODES = ("abort", "report")  # --speed-guard; abort = the TT-1a behaviour
+GUARD_FAIL_MODES = ("abort", "skip")  # --guard-fail (structural + teacher-alignment guards); abort = TT-1a
+GUARD_NAMES = ("structural", "teacher_alignment")
 INVALID_KEYS = ("invalid_truncated", "invalid_teleport_window", "invalid_collision_or_removed_window",
                 "invalid_pose_window")
 
@@ -561,10 +563,18 @@ def build(args):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     policy = load_teacher(args.ckpt, device)
-    episodes, shards = [], []
+    episodes, shards, skipped = [], [], []
     try:
         for index, replay_path in enumerate(replay_paths):
-            episode = extract_episode(replay_path, speed_guard=args.speed_guard)
+            try:
+                episode = extract_episode(replay_path, speed_guard=args.speed_guard)
+            except ValueError as error:
+                if args.guard_fail == "abort":
+                    raise
+                skipped.append({"replay": replay_path.name, "guard": "structural", "error": str(error)})
+                print(f"[{index + 1}/{len(replay_paths)}] {replay_path.name}: SKIPPED by the structural guard: "
+                      f"{error}", flush=True)
+                continue
             logits = teacher_logits(policy, episode["obs"])
             # The eval rollout logged softmax(logits) on the float32 obs; the fp32 teacher re-forward
             # on the decoded (float16 + int16) obs must be aligned with it, else the decoder / slot
@@ -573,7 +583,12 @@ def build(args):
                 alignment = teacher_alignment(softmax(logits), episode["policy_probs"], episode["action"],
                                                max_ratio=args.max_align_ratio)
             except ValueError as error:
-                raise SystemExit(f"{replay_path}: {error}") from error
+                if args.guard_fail == "abort":
+                    raise SystemExit(f"{replay_path}: {error}") from error
+                skipped.append({"replay": replay_path.name, "guard": "teacher_alignment", "error": str(error)})
+                print(f"[{index + 1}/{len(replay_paths)}] {replay_path.name}: SKIPPED by the teacher-alignment "
+                      f"guard: {error}", flush=True)
+                continue
             shard, counts = pack_episode(episode["obs"], logits, episode["action"], episode["ego_state"],
                                          episode["infraction"], H, max_step_m)
             shard_name = f"shard-{index:04d}.npz"
@@ -602,6 +617,8 @@ def build(args):
         for path in out_dir.glob("shard-*.npz"):  # never leave a dataset without its meta.json
             path.unlink()
         raise
+    if not shards:
+        raise SystemExit(f"every replay failed a guard ({len(skipped)} of {len(replay_paths)}); no dataset")
 
     valid_mask = np.concatenate([s["valid"] for s in shards])
     num_frames = int(valid_mask.size)
@@ -666,6 +683,15 @@ def build(args):
                                            "that the ratio test cannot see a frame shift and is skipped",
         "teacher_device": str(device),
         "speed_guard": args.speed_guard,
+        "guard_fail": args.guard_fail,
+        "num_replays_on_disk": len(replay_paths),
+        "guards_skipped": {
+            "rule": "--guard-fail skip: a replay that fails the structural (layout / frame counts / ego obs slot / "
+                    "ego active) or the teacher-alignment guard is dropped and listed here; neither guard is relaxed",
+            "replays": len(skipped),
+            "by_guard": {name: int(sum(item["guard"] == name for item in skipped)) for name in GUARD_NAMES},
+            "items": skipped,
+        },
         "speed_guard_summary": {
             "mode": args.speed_guard, "tolerance_mps": SPEED_GUARD_MPS,
             "rule": "max over frames of ||obs col0 * speed_to_mps| - agent_f32 col6 speed| per episode; abort mode "
@@ -687,8 +713,9 @@ def build(args):
         "build_wall_seconds": time.time() - started,
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=1))
-    print(json.dumps({key: meta[key] for key in ("num_episodes", "num_frames", "valid_frames", "valid_fraction",
+    print(json.dumps({key: meta[key] for key in ("num_episodes", "num_replays_on_disk", "valid_frames", "valid_fraction",
                                                   "speed_guard", "speed_guard_summary",
+                                                  "guard_fail", "guards_skipped",
                                                   "teacher_alignment", "invalid_frames", "ego_stopped_at_t_among_valid",
                                                   "stats_over_valid_frames", "build_wall_seconds")}, indent=1))
     return 0
@@ -743,6 +770,10 @@ def build_parser():
                                    "disagrees with agent_f32 col6 by >= SPEED_GUARD_MPS on any frame; report keeps the "
                                    "replay and records its max error / frames over (meta speed_guard_summary). The "
                                    "structural and teacher-alignment guards are not affected.")
+    build_parser.add_argument("--guard-fail", default="abort", choices=GUARD_FAIL_MODES,
+                              help="abort (default: the TT-1a behaviour) stops the build when a replay fails the structural "
+                                   "or the teacher-alignment guard; skip drops that replay and lists it under meta "
+                                   "guards_skipped. The guards themselves are not relaxed.")
     return parser
 
 

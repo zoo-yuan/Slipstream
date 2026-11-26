@@ -37,3 +37,13 @@
 - **三副本正源纪律**（worktree/主仓/lab42 直拷并存时）：改动落 worktree → 立即收编主仓 commit → lab42 只从主仓 scp；本轮「主仓无分流版覆盖 lab42 战斗版」事故即违反此序。
 - **bin agents 的 id 必须稠密连续**（id==idx 是 read_bin 硬断言）：过滤/分流后重编 `len(agents)`，背景从 1 起（ego=0）。
 - **armed 前必须清场**（lab42 进程纪律）：每次起长链前先 `pgrep -af` 同类进程并杀净——本轮"连环 armed 不清场"造成 owner 目击 swap/CPU/内存满载（多代 g1_eval CPU 残留叠加）。长链一律 repo 脚本 + 完成后自校验进程数。
+- **「冻结/无碰撞」这类判读必须读内核的 episode 级账本**（G1「OOD→保守瘫痪」误判，2026-11-21→27）：replay 逐帧 reward 分解自带「记账缺口」却被当成无碰撞证据；`episode_metrics.csv` 里 collision_rate=1.0 一眼可见。判读前先列「哪份记录是权威」，再读。
+- **评测管线的每个默认值都要 resolved 后再看**（G1 dt 落到 benchmark 顶层 0.0667，log 是 0.1s/帧，训练 0.3s）： hydra 分层叠加的最终值只认 `resolved_benchmark.yaml`，不认脚本里「我传了什么」。
+- **bin 里的枚举字段是原样落盘的**（Apollo 场景把所有车写成 UNKNOWN(0)，转换器作者照另一个头文件的注释写成 0）：跨文件常量（constants.h 的 UNKNOWN/VEHICLE）必须在转换器处引用仓内唯一参照（`nuplan_bridge._NUPLAN_AGENT_TYPE`）并用单测钉死；独立验证者从「类型直方图里没有 VEHICLE」抓到。
+- **in-sim gigaflow 面与「外部对手」尺子可以给出相反的排名**（A1 在 in-sim 真实地图 12× 于 E3，val14 却 0.305 vs 0.656，G1 回放也最差）：self-play 训练里的对手是自己，nuPlan 反应式车流 / log 回放车流是另一种分布。模型优劣裁决以带外部对手的尺子为准，in-sim 只当训练健康度。
+- **子代理 30 分钟硬上限（第 N 次，今晚 5/5 首波全灭）**：切片 ≤20 分钟；开工先空提交、每步 commit、报告增量落盘——这波之后 0 个子任务因超时丢成果。
+- **按模式杀进程的自匹配，今晚又中 3 次（累计 ≥5）→ 升格为结构**：长任务启动时把 PID 写进仓库内 pid 文件，只按 PID 杀；临时排查用 `pgrep -f "字符类"`（如 `[t]3_sweep`）且**同一条命令行其余部分不得出现该字面量**。
+- **自动链里的相对日期跨午夜必错**（`date -d "05:15"` 解析成当天早上；`tomorrow` 在 00:27 之后变成后天，预算 28h）：截止时刻一律写绝对日期时间，并在启动时回显预算秒数。
+- **别人的进程也能把机器拖死**：lab42 一个 109GB 的 `python -` 把整机可用内存压到 0（ssh 失联 20 分钟），最终 OOM killer 才清掉。多分片前看 `free -g`；自己的分片要能随时砍（按 PID 文件）。
+- **CPU 评测不限线程 = 每进程 40 核**（3 个 G1 评测把负载推到 268/192）：CPU 模式评测一律 `OMP_NUM_THREADS`/torch 线程上限，或排队串行跑。
+- **GPU 驱动降级的形态**：nvidia-smi 先报 Unknown Error，已有 CUDA 上下文继续跑完，新进程先还能建、十几分钟后全部失败——发现 Unknown Error 的那一刻就该把后续训练切到备机；跨机 CARLA 评测实测一致（E3 clean 5.338 vs 5.323），可直比。

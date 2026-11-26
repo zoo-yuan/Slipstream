@@ -472,6 +472,15 @@ def _json_default(obj):
     raise TypeError(f"{type(obj).__name__} is not JSON serializable")
 
 
+def _threshold_sources(metrics_module) -> list | None:
+    """Flat [{name, value, source}] from scripts/g1_metrics.threshold_sources(load_thresholds()); None (with a
+    reason string) when the module does not expose them."""
+    try:
+        return list(metrics_module.threshold_sources(metrics_module.load_thresholds()))
+    except Exception as exc:  # noqa: BLE001 - reported, never hidden
+        return [{"name": "thresholds", "value": None, "source": f"unavailable: {type(exc).__name__}: {exc}"}]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -585,7 +594,9 @@ def main():
             "aggregate": aggregate,
             "invalid_harness": invalid_harness,
             "deviations": sorted({d for r in row_list for d in r.get("deviations", [])}),
-            "thresholds": next((r["thresholds"] for r in row_list if r.get("thresholds")), None),
+            # verifier C6 (2026-11-27): rows never carry `thresholds` -> embed the metric module's own table
+            # (every constant with its devkit file:line), so the artifact is self-contained (route doc R3).
+            "thresholds": _threshold_sources(metrics_module),
             "legacy_v7_fields_note": "rows[*].legacy_v7_fields = pre-v8 definitions kept for "
                                      "comparison only (arc-length progress counts respawn jumps; "
                                      "the collision split is the pseudo-collision bucket); not table metrics",

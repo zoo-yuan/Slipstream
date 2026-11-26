@@ -480,18 +480,19 @@ def test_build_guard_fail_skip_drops_and_lists_replays_the_other_guards_reject(t
     args = _build_args(tmp_path, monkeypatch, "report")
     replay_dir = Path(args.run_dir) / "carla" / "carla" / "replays_zlib"
     # a replay whose logged policy output changes frame to frame: the flat stand-in teacher cannot align
-    varying, _, _ = _ego_slot_replay(tmp_path / "varying")
+    varying, obs_varying, _ = _ego_slot_replay(tmp_path / "varying")
     chunks = viz.read_replay_zlib(str(varying))[1]
     chunks["policy_probs"] = chunks["policy_probs"].copy()  # decoded chunks are read-only buffers
     chunks["policy_probs"][:, 1, :] = np.random.default_rng(1).dirichlet(np.ones(12), size=FRAMES)
-    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks}, str(varying))
+    # the encoder takes float observations, not the decoded int16 delta chunk
+    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "obs": obs_varying}, str(varying))
     varying = varying.rename(replay_dir / "syntheticmap__seed_9__episode_000005.replay.zlib")
     # the A1 rollouts' case: the ego has no obs slot on any frame (agent_i32 col 7 = -1)
-    noslot, _, _ = _ego_slot_replay(tmp_path / "noslot")
+    noslot, obs_noslot, _ = _ego_slot_replay(tmp_path / "noslot")
     chunks = viz.read_replay_zlib(str(noslot))[1]
     chunks["agent_i32"] = chunks["agent_i32"].copy()
     chunks["agent_i32"][:, 0, ttx.I32_SLOT] = -1
-    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks}, str(noslot))
+    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "obs": obs_noslot}, str(noslot))
     noslot = noslot.rename(replay_dir / "syntheticmap__seed_10__episode_000006.replay.zlib")  # sorts first
 
     with pytest.raises(ValueError, match="ego obs slot"):  # the default --guard-fail abort still stops the build

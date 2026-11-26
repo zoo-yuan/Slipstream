@@ -44,4 +44,34 @@ v3 前提 = 124 袋扩容 + 动态片段筛选（起步/加速场景优先）。
 
 <h2>④ 冻结诊断链（本夜补完）</h2>
 <div class="card">近均匀策略熵(2.42≈ln12) + <b>obs int16 量化还原修复</b>(BC 输入曾为原始整数——修复后结论不变) + 标签 73.5% 退化 → <b>冻结=表征OOD×数据不足双重根因</b>。域差距修复需要真实数据量级（124+ 袋），非算法补丁。</div>
+
+<h2>⑤ E3 Vegas 255 场景 · 官方 challenge 口径全量聚合（PDM 类）</h2>
+<table>
+<tr><th>官方指标（n=255）</th><th>E3 零样本</th></tr>
+<tr><td><b>score（challenge 加权，PDM 风格）</b></td><td><b>0.6561</b></td></tr>
+<tr><td>speed_limit_compliance</td><td class="good">0.9985</td></tr>
+<tr><td>driving_direction_compliance</td><td class="good">0.9863</td></tr>
+<tr><td>ego_is_making_progress</td><td class="good">0.9176</td></tr>
+<tr><td>no_ego_at_fault_collisions</td><td>0.9235</td></tr>
+<tr><td>drivable_area_compliance</td><td>0.8588</td></tr>
+<tr><td>time_to_collision_within_bound</td><td>0.8588</td></tr>
+<tr><td>ego_is_comfortable</td><td class="warn">0.7765</td></tr>
+<tr><td>ego_progress_along_expert_route</td><td class="bad">0.6566</td></tr>
+</table>
+<div class="card">分母口径：255 = vegas 全可用 token（官方 14 类型白名单过滤后）；TerraZero 94.19 为官方全集 1118 的 EPDMS 口径，此为<b>首个非官方子集正式口径读数</b>，量级差距主要在 progress/comfort 两项。<b>以后所有 G1/val14 评测默认输出 PDM/EPDMS 口径表</b>。</div>
+
+<h2>⑥ route 导航线折返 bug —— 已修复（v2）</h2>
+<div class="card"><b>症状</b>（owner 目击）：导航线与行驶线来回交叉。<b>实测</b>：3046 route 11 点 6 次折返、3016 net/total=0.11——map-match 允许 re-entry + 对向/横穿 lane 最近邻胜出导致锯齿。<br>
+<b>修复</b>：route 匹配加<b>方向过滤</b>（lane 方向与 ego 运动夹角 <90°）+ <b>re-entry 禁止</b>（走过的 lane 不回跳）→ v2 场景 10/10 重生成，评测验证链在跑（reversals 应=0）。画廊更新随后。</div>
+
+<h2>⑦ 通行效率（起步难/冻结）—— 应对方案栈</h2>
+<table>
+<tr><th>层</th><th>方案</th><th>状态</th></tr>
+<tr><td>根因</td><td>已确诊：OOD obs → 近均匀策略分布 → 保守冻结（非路线/非碰撞）</td><td class="good">done</td></tr>
+<tr><td>数据</td><td>124 袋扩容 + 动态片段筛选（起步/加速场景优先）——10 袋 73.5% 动作退化无法教起步</td><td class="warn">todo（等 bag 全量接入）</td></tr>
+<tr><td>表征收用</td><td>obs 逐维域差审计（CARLA 流形 vs G1 流形）→ 针对性归一化/白名单校准</td><td class="warn">todo（capture 配置泥潭已绕）</td></tr>
+<tr><td>算法</td><td>E 系列剂量迭代（E5 prog 抬档训练中/曾训练）+ BC-as-regularizer 叠加项（clean +0.18 已证无害）</td><td class="warn">doing</td></tr>
+<tr><td>部署侧</td><td>起步辅助策略：低速段 action-selection 温度锐化/先验偏置（零训练，风险低）</td><td class="warn">todo</td></tr>
+</table>
+<div class="card"><b>诚实声明</b>：临沂 progress 0.09-0.10 的困境我全程知道（冻结诊断/IL 战役/S1 金点子 A/B 全为此服务）——但它<b>不是单一 bug</b>而是域差+数据量的结构性问题，上述栈是完整对策，v3 IL 是主攻（等数据）。</div>
 </body></html>

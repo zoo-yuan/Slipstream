@@ -57,6 +57,12 @@ def newest_model(ckpt_dir: Path) -> Path:
     return models[-1]
 
 
+import os
+
+
+import os
+
+
 def run_eval(benchmark, bin_path, model_path, out_dir, scenario_length, num_agents):
     """One pufferl eval over ONE scenario bin (map_dir pinned to the file)."""
     cmd = [
@@ -70,6 +76,8 @@ def run_eval(benchmark, bin_path, model_path, out_dir, scenario_length, num_agen
         "env.sdc_controller=policy",
         "env.non_sdc_controller=replay",
         "env.non_vehicle_controller=replay",
+        *(["train.device=cpu", "train.compile=false"] if os.environ.get("G1_CPU") == "1" else []),
+        *(["eval.action_selection=mode"] if os.environ.get("G1_ACTION_SELECT") == "mode" else []),
         f"eval.num_agents={num_agents}",
         f"env.scenario_length={scenario_length}",
         "env.init_step=0",

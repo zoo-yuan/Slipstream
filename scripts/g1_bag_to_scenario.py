@@ -218,17 +218,38 @@ def match_route(elements, ego_stream, hop_m=5.0):
     for s in np.arange(hop_m, cum[-1], hop_m):
         picks.append(int(np.searchsorted(cum, s)))
     picks.append(len(xs) - 1)
+    # lane headings for direction filtering (anti zig-zag: reject oncoming /
+    # crossing lanes; reject re-entry to a lane we already left).
+    lanes_dir = {}
+    for i, xy in lanes_xy.items():
+        v = xy[-1] - xy[0]
+        n = float(np.hypot(*v))
+        lanes_dir[i] = v / n if n > 1e-9 else None
+    used = set()
     route = []
+    prev_k = None
     for k in picks:
         p = np.array([xs[k], ys[k]])
+        if prev_k is not None and k != prev_k:
+            move = p - np.array([xs[prev_k], ys[prev_k]])
+        else:
+            move = None
         best_i, best_d = None, None
         for i in lane_idx:
-            xy = lanes_xy[i]
-            d = float(np.min(np.hypot(xy[:, 0] - p[0], xy[:, 1] - p[1])))
+            if i in used and (not route or i != route[-1]):
+                continue  # already traversed: re-entry causes the zig-zag folds
+            d = float(np.min(np.hypot(lanes_xy[i][:, 0] - p[0], lanes_xy[i][:, 1] - p[1])))
+            if move is not None and lanes_dir[i] is not None:
+                cos = float(np.dot(lanes_dir[i], move / (np.hypot(*move) + 1e-9)))
+                if cos < 0.0:  # lane runs against ego motion: oncoming/crossing
+                    continue
             if best_d is None or d < best_d:
                 best_i, best_d = i, d
-        if best_i is not None and (not route or route[-1] != best_i):
-            route.append(best_i)
+        if best_i is not None:
+            if not route or route[-1] != best_i:
+                route.append(best_i)
+                used.add(best_i)
+        prev_k = k
     return route
 
 

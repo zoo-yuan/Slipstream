@@ -3,11 +3,14 @@ trajectory, teleport detection, truncation length, shard shapes/dtypes, and the 
 path (frame-delta obs codec + ego obs-slot map + alignment guards) on a synthetic .replay.zlib.
 """
 
+import json
 import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
@@ -379,6 +382,137 @@ def test_extract_episode_aborts_on_obs_state_misalignment(tmp_path):
     path, _, _ = _ego_slot_replay(tmp_path / "speed", state_speed=30.0)
     with pytest.raises(ValueError, match="speed guard"):
         ttx.extract_episode(path)
+
+
+def test_extract_episode_report_mode_keeps_the_replay_and_tallies_the_speed_guard(tmp_path):
+    # The same misaligned replay as the abort test above: report returns it, with the tallies.
+    over, _, _ = _ego_slot_replay(tmp_path / "over", state_speed=30.0)
+    episode = ttx.extract_episode(over, speed_guard="report")
+    assert episode["speed_guard_pass"] is False and len(episode["obs"]) == FRAMES
+    assert episode["speed_guard_frames_over"] == FRAMES  # obs speed 5 + 0.5 t vs 30 m/s on every frame
+    assert episode["speed_guard_max_err_mps"] == pytest.approx(25.0, abs=0.01)  # largest at t = 0
+    clean, _, _ = _ego_slot_replay(tmp_path / "clean")
+    episode = ttx.extract_episode(clean, speed_guard="report")
+    assert episode["speed_guard_pass"] is True and episode["speed_guard_frames_over"] == 0
+    with pytest.raises(ValueError, match="speed_guard must be one of"):
+        ttx.extract_episode(clean, speed_guard="ignore")
+
+
+def test_teacher_alignment_flags_whether_the_ratio_test_ran():
+    rng = np.random.default_rng(0)
+    moving = rng.dirichlet(np.ones(12), size=64)  # logged policy output that changes frame to frame
+    flat = np.tile(moving[0], (64, 1))  # does not: a frame shift is invisible, so the test is skipped
+    stats = ttx.teacher_alignment(moving, moving, moving.argmax(axis=1))
+    assert stats["alignment_checked"] is True
+    skipped = ttx.teacher_alignment(np.roll(moving, 1, axis=0), flat, moving.argmax(axis=1))
+    assert skipped["alignment_checked"] is False  # skipped is not a pass: build counts it separately
+
+
+class _FlatPolicy(torch.nn.Module):
+    """Stand-in teacher for build: forward_eval -> zero logits (a flat 12-class distribution)."""
+
+    def __init__(self):
+        super().__init__()
+        self.anchor = torch.nn.Parameter(torch.zeros(()))
+
+    def forward_eval(self, obs):
+        return torch.zeros((len(obs), 12), device=obs.device)
+
+
+def _build_args(tmp_path, monkeypatch, speed_guard):
+    """build argv on a run dir holding one clean and one speed-misaligned replay (dt 2 s -> H 4)."""
+    run_dir = tmp_path / "run"
+    replay_dir = run_dir / "carla" / "carla" / "replays_zlib"
+    replay_dir.mkdir(parents=True)
+    clean, _, _ = _ego_slot_replay(tmp_path / "clean")
+    over, _, _ = _ego_slot_replay(tmp_path / "over", state_speed=30.0)
+    clean.rename(replay_dir / clean.name)  # seed 7, episode 3
+    over.rename(replay_dir / "syntheticmap__seed_8__episode_000004.replay.zlib")  # sorts after it
+    env = {"dt": 2.0, "base_max_speed_mps": 20.0, "max_speed_mps": None, "reward_randomization": False,
+           "pose_noise_xy_m": 0.0, "scenario_length": FRAMES, "map_dir": "syntheticmap.bin",
+           "simulation_mode": "synthetic", "control_mode": "synthetic"}
+    resolved = {"benchmark": {"name": "carla"}, "benchmark_config": {}, "args": {
+        "env": env, "train": {"seed": 0}, "eval": {"action_selection": "mean", "num_agents": 1}}}
+    (run_dir / "carla" / "carla" / "resolved_benchmark.yaml").write_text(yaml.safe_dump(resolved))
+    ckpt = run_dir / "models" / "model.pt"
+    ckpt.parent.mkdir()
+    ckpt.write_bytes(b"not-a-real-checkpoint")
+    (ckpt.parent / "config.yaml").write_text(yaml.safe_dump({"env": {"dt": 2.0}}))
+    monkeypatch.setattr(ttx, "load_teacher", lambda ckpt_arg, device: _FlatPolicy())
+    return ttx.build_parser().parse_args([
+        "build", "--run-dir", str(run_dir), "--ckpt", str(ckpt), "--out", str(run_dir / "ds"),
+        "--device", "cpu", "--speed-guard", speed_guard])
+
+
+def test_build_default_aborts_on_a_speed_guard_failure_and_leaves_no_dataset(tmp_path, monkeypatch):
+    args = _build_args(tmp_path, monkeypatch, "abort")
+    assert ttx.build_parser().parse_args(
+        ["build", "--run-dir", "r", "--ckpt", "c", "--out", "o"]).speed_guard == "abort"  # the default
+    with pytest.raises(ValueError, match="speed guard"):  # the TT-1a failure mode is untouched
+        ttx.build(args)
+    assert not (Path(args.out) / "meta.json").exists()
+    assert not list(Path(args.out).glob("shard-*.npz"))  # the clean first replay is not kept either
+
+
+def test_build_report_mode_records_the_speed_guard_in_meta(tmp_path, monkeypatch):
+    args = _build_args(tmp_path, monkeypatch, "report")
+    assert ttx.build(args) == 0
+    meta = json.loads((Path(args.out) / "meta.json").read_text())
+    assert meta["speed_guard"] == "report" and meta["num_episodes"] == 2
+    clean, over = meta["episodes"]  # sorted by replay name
+    assert clean["speed_guard_pass"] is True and clean["speed_guard_frames_over"] == 0
+    assert over["speed_guard_pass"] is False and over["speed_guard_frames_over"] == FRAMES
+    assert over["speed_guard_max_err_mps"] == pytest.approx(25.0, abs=0.01)
+    assert meta["speed_guard_summary"]["episodes_over"] == 1
+    assert meta["speed_guard_summary"]["episodes_total"] == 2
+    assert meta["speed_guard_summary"]["frames_over"] == FRAMES
+    assert meta["speed_guard_summary"]["frames_total"] == 2 * FRAMES
+    # the flat logged policy_probs of the fixture: the alignment ratio test cannot run, so nothing is
+    # silently counted as checked
+    assert meta["teacher_alignment"]["episodes_checked"] == 0
+    assert meta["teacher_alignment"]["episodes_skipped_flat_policy_output"] == 2
+    with pytest.raises(SystemExit):
+        ttx.build_parser().parse_args(["build", "--run-dir", "r", "--ckpt", "c", "--out", "o",
+                                       "--speed-guard", "ignore"])
+
+
+def test_build_guard_fail_skip_drops_and_lists_replays_the_other_guards_reject(tmp_path, monkeypatch):
+    args = _build_args(tmp_path, monkeypatch, "report")
+    replay_dir = Path(args.run_dir) / "carla" / "carla" / "replays_zlib"
+    # a replay whose logged policy output changes frame to frame: the flat stand-in teacher cannot align
+    varying, obs_varying, _ = _ego_slot_replay(tmp_path / "varying")
+    chunks = viz.read_replay_zlib(str(varying))[1]
+    chunks["policy_probs"] = chunks["policy_probs"].copy()  # decoded chunks are read-only buffers
+    chunks["policy_probs"][:, 1, :] = np.random.default_rng(1).dirichlet(np.ones(12), size=FRAMES)
+    # the encoder takes float observations, not the decoded int16 delta chunk
+    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "obs": obs_varying}, str(varying))
+    varying = varying.rename(replay_dir / "syntheticmap__seed_9__episode_000005.replay.zlib")
+    # the A1 rollouts' case: the ego has no obs slot on any frame (agent_i32 col 7 = -1)
+    noslot, obs_noslot, _ = _ego_slot_replay(tmp_path / "noslot")
+    chunks = viz.read_replay_zlib(str(noslot))[1]
+    chunks["agent_i32"] = chunks["agent_i32"].copy()
+    chunks["agent_i32"][:, 0, ttx.I32_SLOT] = -1
+    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "obs": obs_noslot}, str(noslot))
+    noslot = noslot.rename(replay_dir / "syntheticmap__seed_10__episode_000006.replay.zlib")  # sorts first
+
+    with pytest.raises(ValueError, match="ego obs slot"):  # the default --guard-fail abort still stops the build
+        ttx.build(args)
+    assert not (Path(args.out) / "meta.json").exists()
+    args = ttx.build_parser().parse_args(
+        ["build", "--run-dir", args.run_dir, "--ckpt", args.ckpt, "--out", args.out, "--device", "cpu",
+         "--speed-guard", "report", "--guard-fail", "skip"])
+    assert ttx.build(args) == 0
+    meta = json.loads((Path(args.out) / "meta.json").read_text())
+    assert meta["guard_fail"] == "skip" and meta["num_replays_on_disk"] == 4
+    assert meta["num_episodes"] == 2  # the clean replay and the speed-misaligned one (report mode)
+    assert meta["speed_guard_summary"]["episodes_over"] == 1
+    assert meta["guards_skipped"]["replays"] == 2
+    assert meta["guards_skipped"]["by_guard"] == {"structural": 1, "teacher_alignment": 1}
+    assert {(item["replay"], item["guard"]) for item in meta["guards_skipped"]["items"]} == {
+        (varying.name, "teacher_alignment"), (noslot.name, "structural")}
+    with pytest.raises(SystemExit):
+        ttx.build_parser().parse_args(["build", "--run-dir", "r", "--ckpt", "c", "--out", "o",
+                                       "--guard-fail", "ignore"])
 
 
 def test_extract_episode_requires_one_constant_ego_slot(tmp_path):

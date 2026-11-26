@@ -69,6 +69,9 @@ METRICS_COLLISION_IDX = 0
 EGO_IDX = 0  # constants.h EGO_IDX
 INVALID_POSITION_M = -10000.0  # constants.h INVALID_POSITION
 SPEED_GUARD_MPS = 0.05  # same tolerance as speed_attainment.load_episode (float16 capture dominates)
+SPEED_GUARD_MODES = ("abort", "report")  # --speed-guard; abort = the TT-1a behaviour
+GUARD_FAIL_MODES = ("abort", "skip")  # --guard-fail (structural + teacher-alignment guards); abort = TT-1a
+GUARD_NAMES = ("structural", "teacher_alignment")
 INVALID_KEYS = ("invalid_truncated", "invalid_teleport_window", "invalid_collision_or_removed_window",
                 "invalid_pose_window")
 
@@ -220,8 +223,12 @@ def dequantize_obs(obs_delta, obs_scale, slot):
     return (quantized.astype(np.float32) * np.asarray(obs_scale, dtype=np.float32)[:, None]).T
 
 
-def extract_episode(replay_path):
+def extract_episode(replay_path, speed_guard="abort"):
     """One replay -> dict of ego-frame arrays plus provenance, with alignment guards.
+
+    speed_guard="report" keeps a replay whose speed check fails (speed_guard_pass False, the max
+    error and the frames over are returned); every other guard still aborts. TT-2b: the A1 real-map
+    rollouts carry an obs speed that lags agent_f32 col6 by up to ~11 m/s (root cause unidentified).
 
     Guards (each aborts: a silent column/offset drift still yields plausible arrays):
       - obs_layout must be the agent_dim_frame_delta codec this decoder implements;
@@ -262,8 +269,11 @@ def extract_episode(replay_path):
         raise ValueError(f"{replay_path}: decoded obs {obs.shape} != ({T}, {obs_dim})")
     speed_norm = float(header["scales"]["speed_to_mps"])
     speed = agent_f32[:T, EGO_IDX, F32_SPD].astype(np.float64)
+    if speed_guard not in SPEED_GUARD_MODES:
+        raise ValueError(f"speed_guard must be one of {SPEED_GUARD_MODES}, got {speed_guard!r}")
     speed_err = np.abs(np.abs(obs[:, OBS_COL_SPEED].astype(np.float64) * speed_norm) - speed)
-    if not np.all(speed_err < SPEED_GUARD_MPS):
+    frames_over = int(np.count_nonzero(~(speed_err < SPEED_GUARD_MPS)))
+    if frames_over and speed_guard == "abort":
         raise ValueError(f"{replay_path}: obs/agent_f32 speed guard failed (max err {speed_err.max():.4f} m/s)")
 
     infraction = (metrics_f32[:T, EGO_IDX, METRICS_COLLISION_IDX] > 0) | (agent_i32[:T, EGO_IDX, I32_REMOVED] == 1)
@@ -279,6 +289,8 @@ def extract_episode(replay_path):
         "active_count": int(active_count),
         "obs_dim": int(obs_dim),
         "speed_guard_max_err_mps": float(speed_err.max()),
+        "speed_guard_pass": frames_over == 0,
+        "speed_guard_frames_over": frames_over,
     }
 
 
@@ -380,6 +392,7 @@ def teacher_alignment(probs, replay_probs, raw_action, max_ratio=0.5, baseline_f
         "teacher_probs_mean_abs_diff": float(diff.mean()),
         "teacher_probs_max_abs_diff": float(diff.max()),
         "teacher_argmax_agreement_with_raw_action": float((probs.argmax(axis=1) == np.asarray(raw_action)).mean()),
+        "alignment_checked": False,  # True only when the ratio test below really ran
     }
     frame_variation = float(np.abs(replay_probs - replay_probs.mean(axis=0)).mean())
     if len(replay_probs) > 2:
@@ -387,6 +400,8 @@ def teacher_alignment(probs, replay_probs, raw_action, max_ratio=0.5, baseline_f
                       float(np.abs(probs[:-1] - replay_probs[1:]).mean()))
         stats["replay_probs_frame_variation"] = frame_variation
         stats["teacher_probs_shifted_mean_abs_diff"] = shifted
+        if frame_variation > baseline_floor:
+            stats["alignment_checked"] = True
         if frame_variation > baseline_floor and stats["teacher_probs_mean_abs_diff"] > max_ratio * shifted:
             raise ValueError(
                 f"teacher re-forward is not aligned with the replay's logged policy_probs: mean |dp| "
@@ -548,10 +563,18 @@ def build(args):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     policy = load_teacher(args.ckpt, device)
-    episodes, shards = [], []
+    episodes, shards, skipped = [], [], []
     try:
         for index, replay_path in enumerate(replay_paths):
-            episode = extract_episode(replay_path)
+            try:
+                episode = extract_episode(replay_path, speed_guard=args.speed_guard)
+            except ValueError as error:
+                if args.guard_fail == "abort":
+                    raise
+                skipped.append({"replay": replay_path.name, "guard": "structural", "error": str(error)})
+                print(f"[{index + 1}/{len(replay_paths)}] {replay_path.name}: SKIPPED by the structural guard: "
+                      f"{error}", flush=True)
+                continue
             logits = teacher_logits(policy, episode["obs"])
             # The eval rollout logged softmax(logits) on the float32 obs; the fp32 teacher re-forward
             # on the decoded (float16 + int16) obs must be aligned with it, else the decoder / slot
@@ -560,7 +583,12 @@ def build(args):
                 alignment = teacher_alignment(softmax(logits), episode["policy_probs"], episode["action"],
                                                max_ratio=args.max_align_ratio)
             except ValueError as error:
-                raise SystemExit(f"{replay_path}: {error}") from error
+                if args.guard_fail == "abort":
+                    raise SystemExit(f"{replay_path}: {error}") from error
+                skipped.append({"replay": replay_path.name, "guard": "teacher_alignment", "error": str(error)})
+                print(f"[{index + 1}/{len(replay_paths)}] {replay_path.name}: SKIPPED by the teacher-alignment "
+                      f"guard: {error}", flush=True)
+                continue
             shard, counts = pack_episode(episode["obs"], logits, episode["action"], episode["ego_state"],
                                          episode["infraction"], H, max_step_m)
             shard_name = f"shard-{index:04d}.npz"
@@ -571,19 +599,26 @@ def build(args):
                 "valid_frames": int(shard["valid"].sum()),
                 "ego_stopped_at_t_among_valid": int((episode["ego_stopped"] & shard["valid"]).sum()),
                 "speed_guard_max_err_mps": episode["speed_guard_max_err_mps"],
+                "speed_guard_pass": episode["speed_guard_pass"],
+                "speed_guard_frames_over": episode["speed_guard_frames_over"],
                 **alignment,
                 **counts,
             }
             episodes.append(record)
             shards.append(shard)
             print(f"[{index + 1}/{len(replay_paths)}] {episode['provenance']['replay']}: frames={record['frames']} "
-                  f"valid={record['valid_frames']} mean|dp|={alignment['teacher_probs_mean_abs_diff']:.4f} "
-                  f"(shifted {alignment.get('teacher_probs_shifted_mean_abs_diff', float('nan')):.4f})",
+                  f"valid={record['valid_frames']} speed_err={record['speed_guard_max_err_mps']:.3f} m/s "
+                  f"(over {record['speed_guard_frames_over']}/{record['frames']}) "
+                  f"mean|dp|={alignment['teacher_probs_mean_abs_diff']:.4f} "
+                  f"(shifted {alignment.get('teacher_probs_shifted_mean_abs_diff', float('nan')):.4f}, "
+                  f"{'checked' if alignment['alignment_checked'] else 'skipped: flat'})",
                   flush=True)
     except BaseException:
         for path in out_dir.glob("shard-*.npz"):  # never leave a dataset without its meta.json
             path.unlink()
         raise
+    if not shards:
+        raise SystemExit(f"every replay failed a guard ({len(skipped)} of {len(replay_paths)}); no dataset")
 
     valid_mask = np.concatenate([s["valid"] for s in shards])
     num_frames = int(valid_mask.size)
@@ -640,8 +675,33 @@ def build(args):
             "max_abs_diff_max_over_episodes": max(e["teacher_probs_max_abs_diff"] for e in episodes),
             "argmax_agreement_with_raw_action_min_over_episodes": min(
                 e["teacher_argmax_agreement_with_raw_action"] for e in episodes),
+            "episodes_checked": int(sum(e["alignment_checked"] for e in episodes)),
+            "episodes_skipped_flat_policy_output": int(sum(not e["alignment_checked"] for e in episodes)),
         },
+        "teacher_alignment_checked_rule": "an episode counts as checked only when its logged policy_probs "
+                                           "vary frame to frame by more than baseline_floor (1e-3); below "
+                                           "that the ratio test cannot see a frame shift and is skipped",
         "teacher_device": str(device),
+        "speed_guard": args.speed_guard,
+        "guard_fail": args.guard_fail,
+        "num_replays_on_disk": len(replay_paths),
+        "guards_skipped": {
+            "rule": "--guard-fail skip: a replay that fails the structural (layout / frame counts / ego obs slot / "
+                    "ego active) or the teacher-alignment guard is dropped and listed here; neither guard is relaxed",
+            "replays": len(skipped),
+            "by_guard": {name: int(sum(item["guard"] == name for item in skipped)) for name in GUARD_NAMES},
+            "items": skipped,
+        },
+        "speed_guard_summary": {
+            "mode": args.speed_guard, "tolerance_mps": SPEED_GUARD_MPS,
+            "rule": "max over frames of ||obs col0 * speed_to_mps| - agent_f32 col6 speed| per episode; abort mode "
+                    "never yields a dataset with an episode over the tolerance",
+            "episodes_over": int(sum(not e["speed_guard_pass"] for e in episodes)),
+            "episodes_total": len(episodes),
+            "frames_over": int(sum(e["speed_guard_frames_over"] for e in episodes)),
+            "frames_total": num_frames,
+            "episode_max_err_mps": quantiles([e["speed_guard_max_err_mps"] for e in episodes]),
+        },
         "invalid_frames": {key: int(sum(e[key] for e in episodes)) for key in INVALID_KEYS},
         "ego_stopped_at_t_among_valid": int(sum(e["ego_stopped_at_t_among_valid"] for e in episodes)),
         "stats_over_valid_frames": {
@@ -653,8 +713,10 @@ def build(args):
         "build_wall_seconds": time.time() - started,
     }
     (out_dir / "meta.json").write_text(json.dumps(meta, indent=1))
-    print(json.dumps({key: meta[key] for key in ("num_episodes", "num_frames", "valid_frames", "valid_fraction",
-                                                  "invalid_frames", "ego_stopped_at_t_among_valid",
+    print(json.dumps({key: meta[key] for key in ("num_episodes", "num_replays_on_disk", "valid_frames", "valid_fraction",
+                                                  "speed_guard", "speed_guard_summary",
+                                                  "guard_fail", "guards_skipped",
+                                                  "teacher_alignment", "invalid_frames", "ego_stopped_at_t_among_valid",
                                                   "stats_over_valid_frames", "build_wall_seconds")}, indent=1))
     return 0
 
@@ -703,6 +765,15 @@ def build_parser():
     build_parser.add_argument("--max-align-ratio", type=float, default=0.5,
                               help="abort when teacher/replay agreement is worse than this ratio of the one-frame-"
                                    "shifted agreement (see teacher_alignment)")
+    build_parser.add_argument("--speed-guard", default="abort", choices=SPEED_GUARD_MODES,
+                              help="abort (default: the TT-1a behaviour) stops the build when a replay's obs col0 speed "
+                                   "disagrees with agent_f32 col6 by >= SPEED_GUARD_MPS on any frame; report keeps the "
+                                   "replay and records its max error / frames over (meta speed_guard_summary). The "
+                                   "structural and teacher-alignment guards are not affected.")
+    build_parser.add_argument("--guard-fail", default="abort", choices=GUARD_FAIL_MODES,
+                              help="abort (default: the TT-1a behaviour) stops the build when a replay fails the structural "
+                                   "or the teacher-alignment guard; skip drops that replay and lists it under meta "
+                                   "guards_skipped. The guards themselves are not relaxed.")
     return parser
 
 

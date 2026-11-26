@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+
 SCRIPT = Path(__file__).resolve().parent.parent.parent / "scripts" / "tt_rollout_parallel.sh"
 USAGE = "tt_rollout_parallel.sh CKPT MAP_DIR M N OUT_ROOT [SEED=0] [SCENARIO_LENGTH=300] [--dry-run]"
 
@@ -14,7 +15,7 @@ USAGE = "tt_rollout_parallel.sh CKPT MAP_DIR M N OUT_ROOT [SEED=0] [SCENARIO_LEN
 def plan(out_root, m="256", n="3", extra=()):
     """-> ({run index: argv}, CompletedProcess); aborts the test on a non-zero exit."""
     proc = subprocess.run(["bash", str(SCRIPT), "/ckpt/model.pt", "/maps/bins", m, n, str(out_root), *extra],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr
     runs = {}
     for line in proc.stdout.splitlines():
@@ -63,7 +64,7 @@ def test_parallel_refuses_to_launch_twice_into_one_out_root(tmp_path):
     (tmp_path / "out").mkdir()
     (tmp_path / "out" / "pids.txt").write_text("pid\t0\t12345\t/run_0\n")
     proc = subprocess.run(["bash", str(SCRIPT), "/ckpt/model.pt", "/maps/bins", "256", "3",
-                           str(tmp_path / "out"), "--dry-run"], capture_output=True, text=True)
+                           str(tmp_path / "out"), "--dry-run"], capture_output=True, text=True, check=False)
     assert proc.returncode == 3 and "refusing" in proc.stderr
 
 
@@ -72,7 +73,7 @@ def test_parallel_memory_gate_refuses_below_the_free_floor(tmp_path):
     import os
     env = dict(os.environ, TT_MIN_FREE_GB="1000000")
     proc = subprocess.run(["bash", str(SCRIPT), "/ckpt/model.pt", "/maps/bins", "256", "3",
-                           str(tmp_path / "out"), "--dry-run"], capture_output=True, text=True, env=env)
+                           str(tmp_path / "out"), "--dry-run"], capture_output=True, text=True, check=False, env=env)
     assert proc.returncode == 4 and "MemAvailable" in proc.stderr
     assert not (tmp_path / "out").exists()
 
@@ -86,7 +87,7 @@ def test_parallel_memory_gate_refuses_below_the_free_floor(tmp_path):
 ])
 def test_parallel_rejects_bad_counts(tmp_path, argv, extra):
     proc = subprocess.run(["bash", str(SCRIPT), *argv, str(tmp_path / "out"), *extra, "--dry-run"],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, check=False)
     assert proc.returncode == 2 and USAGE in proc.stderr
 
 
@@ -107,7 +108,7 @@ def test_parallel_launch_backgrounds_each_run_and_records_pids(tmp_path):
     map_dir.mkdir()
     env = dict(os.environ, PY=str(fake_py), TT_MIN_FREE_GB="0")
     command = ["bash", str(SCRIPT), str(ckpt), str(map_dir), "4", "2", str(out)]
-    launched = subprocess.run(command, capture_output=True, text=True, env=env)
+    launched = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
     assert launched.returncode == 0, launched.stderr
     records = [line.split("\t") for line in (out / "pids.txt").read_text().splitlines()]
     assert [(r[0], r[1]) for r in records] == [("pid", "0"), ("pid", "1")]
@@ -124,5 +125,5 @@ def test_parallel_launch_backgrounds_each_run_and_records_pids(tmp_path):
     finally:
         for _, _, pid, _ in records:  # only the processes this test started
             os.kill(int(pid), signal.SIGTERM)
-    again = subprocess.run(command, capture_output=True, text=True, env=env)
+    again = subprocess.run(command, capture_output=True, text=True, check=False, env=env)
     assert again.returncode == 3 and "refusing" in again.stderr

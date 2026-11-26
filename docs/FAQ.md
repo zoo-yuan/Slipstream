@@ -37,12 +37,14 @@
 - 数据缺口：本地 val 镜像 1191/1381 log（缺 190 + 11 坏）→ token 解析率 48.6%（543/1118）；ModelScope 无 val、HF 无镜像、AWS 桶 403 需注册——**源头待 owner**（缺单 `artifacts/val14/missing_chunks.json`）。
 - 已知口径注意：48.6% 子样城市分布有偏，子样分只能标 partial；聚合器 KeyError（carl pin devkit 1.2.2 vs editable 1.2.0）由 collect 脚本绕行。
 
-## Q6 · G1 Apollo 微链路现状 [as-of 2026-11-19]
+## Q6 · G1 Apollo 微链路现状 [as-of 2026-11-27]
 
-- 验收达成：10/10 袋（7235 群）全过四关；场景 bin（图+597 agents 带 log 轨迹+ego route）→ replay+control_sdc_only 评测全管线通。
-- 首批读数：两模型零碰撞、route_progress ~10%、顶格 0——**ego 近冻结**（域差距第一手：CARLA 策略上 Apollo 实运场景零样本接近静止）。
-- 三个行动项（obs 抽查/分类第五类/SDC 接管验证）见 handoff 2026-11-19-g1-gate2.md 终局节。
+- 链路在位：bag→场景 bin（`scripts/g1_bag_to_scenario.py`，v9：车辆类型 VEHICLE(1)）→ 评测 harness v8（`scripts/g1_eval.py` + `scripts/g1_eval_run.py`：ego 初速从 log 种入、dt=0.1、碰撞/出界不锁死、出表闸门）→ PDM 子指标（`scripts/g1_metrics.py`，devkit v1.2 阈值表；TTC 无法移植 → **不出综合分**）。
+- **旧口径作废**：「E3 在临沂 ego 近冻结、progress≈0.10 = OOD→保守瘫痪」由七个管线缺陷产生（ADR-0012）；v1–v7 结果 VOID。
+- 现行读数（10 袋 = 7 有效 + 3 退化路线；独立验证重跑零差异）：E3 沿专家路线进度 0.852 / 舒适 1.0 / 无有责碰撞；A1（真实地图从头）0.694 / 0.714；L1（E3 微调）0.885 / 1.0。样本 ≤7 袋，只报逐袋与分母。
+- 口径注脚：5/7 袋 ego 比 safety driver 先到 log 终点 10 m 内被内核退役；1 袋（3002）ego 中途驶离路线而投影进度仍高。
 
 ## changelog
+- 2026-11-27 改写 Q6（旧口径「ego 近冻结 / 域差距」作废：ADR-0012 七缺陷 + 独立验证；现行读数见本条）。
 - 2026-11-18 首版（Q1-Q5，来源：owner 问答会话 + val14/bag 两战役产物）。
 - 2026-11-19 +Q6（G1 微链路验收+首批读数+冻结判读）。

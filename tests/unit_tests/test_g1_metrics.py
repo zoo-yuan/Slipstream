@@ -52,7 +52,7 @@ def make_replay(ego_xy, ego_speed, ego_heading=None, accel_long=None, accel_lat=
     a32[:, 0, g.F32_H] = 0.0 if ego_heading is None else ego_heading
     a32[:, 0, g.F32_ACC_LONG] = 0.0 if accel_long is None else accel_long
     a32[:, 0, g.F32_ACC_LAT] = 0.0 if accel_lat is None else accel_lat
-    a32[:, :, g.I32_SIM_VALID] = 1
+    i32[:, :, g.I32_SIM_VALID] = 1  # fixture bug fixed (parent 00:02): was written into a32 (the z column)
     i32[:, 0, g.I32_LANE] = lane_idx
     for frame in removed_frames:
         i32[frame, 0, g.I32_REMOVED] = 1

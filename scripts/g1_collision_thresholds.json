@@ -1,0 +1,144 @@
+{
+  "_meta": {
+    "purpose": "Constants for scripts/g1_collision.py (pure-numpy port of nuPlan-devkit at-fault collision + TTC logic).",
+    "devkit_checkout": "lab42:/media/pc/data2/rino_we/nuplan-devkit",
+    "devkit_commit": "ce3c323 (2023-04-27, v1.2)",
+    "root": "nuplan/",
+    "note_on_task_premise": "The task named every_pose_metric.py / time_to_collision_within_bound_statistic.py / classify_collision and a 'stopped >= N seconds' rule. None of these exist in the lab42 checkout (checked with find/grep 2026-11-26). The real files are no_ego_at_fault_collisions.py / time_to_collision_within_bound.py, the classifier is _get_collision_type, and the stopped-ego rule is an instantaneous speed test (no duration).",
+    "md5_of_sources": {
+      "nuplan/planning/metrics/utils/collision_utils.py": "938ea58b0b95c5dd5c69941ff522ce08",
+      "nuplan/planning/metrics/evaluation_metrics/common/no_ego_at_fault_collisions.py": "5c5be582a7f69cab2bb02e07cff61013",
+      "nuplan/planning/metrics/evaluation_metrics/common/time_to_collision_within_bound.py": "a72d20019bb31b26b307e7ebdef205ad",
+      "nuplan/common/actor_state/oriented_box.py": "3d24f786bc4f1feaf4f521591a1dcf63",
+      "nuplan/planning/simulation/observation/idm/utils.py": "9044480014d754240ce5ae89e37417d",
+      "nuplan/planning/script/config/common/simulation_metric/high_level/no_ego_at_fault_collisions_statistics.yaml": "f46fe042a9745c1d6b76e18229aa0996",
+      "nuplan/planning/script/config/common/simulation_metric/high_level/time_to_collision_within_bound_statistics.yaml": "bb8b08dd19f735e208c4e2c0a93a0a31"
+    }
+  },
+
+  "collision_geometry": {
+    "corner_order": {
+      "value": ["FL", "RL", "RR", "FR"],
+      "source": "nuplan/common/actor_state/oriented_box.py:91-101 (all_corners), :159-166 (geometry = Polygon(corners))"
+    },
+    "radius_precheck": {
+      "value": "(hypot(w1, l1) + hypot(w2, l2)) / 2.0 when radius_threshold is None; collision candidate iff center_distance < radius_threshold (strict)",
+      "source": "nuplan/common/actor_state/oriented_box.py:201-217 (collision_by_radius_check)",
+      "note": "Only a conservative pre-filter; the decision is the polygon test below."
+    },
+    "overlap_test": {
+      "value": "shapely Polygon.intersects -> touching (zero gap) counts as collision",
+      "source": "nuplan/common/actor_state/oriented_box.py:220-233 (in_collision)"
+    },
+    "front_bumper_segment": {
+      "value": "LineString([exterior.coords[0], exterior.coords[3]]).intersects(track_box) = segment FL->FR",
+      "source": "nuplan/planning/metrics/evaluation_metrics/common/no_ego_at_fault_collisions.py:72-77; corner order from oriented_box.py:91-101",
+      "note": "coords[0], coords[3] are FL and FR because Polygon(corners) keeps the all_corners order FL, RL, RR, FR."
+    }
+  },
+
+  "collision_classification": {
+    "source": "nuplan/planning/metrics/evaluation_metrics/common/no_ego_at_fault_collisions.py:47-84 (_get_collision_type)",
+    "stopped_ego_speed_threshold_mps": {
+      "value": 0.05,
+      "source": "no_ego_at_fault_collisions.py:48, :57 (ego_state.dynamic_car_state.speed <= stopped_speed_threshold)"
+    },
+    "stopped_ego_min_duration_s": {
+      "value": null,
+      "source": "not found",
+      "note": "No duration rule in this devkit version: the test is instantaneous at the collision timestamp (:57)."
+    },
+    "stopped_track_speed_threshold_mps": {
+      "value": 0.05,
+      "source": "nuplan/planning/simulation/observation/idm/utils.py:191-202 (is_track_stopped: non-Agent -> True, else velocity.magnitude() <= threshold)"
+    },
+    "behind_angle_deg": {
+      "value": 150,
+      "relation": "relative_angle > deg2rad(150)  (strict)",
+      "source": "nuplan/planning/simulation/observation/idm/utils.py:44-52 (is_agent_behind); angle defined at :19-30 (get_agent_relative_angle)"
+    },
+    "angle_reference_point": {
+      "value": "ego rear axle (devkit) vs ego box center (this port)",
+      "source": "no_ego_at_fault_collisions.py:68; ego_state.py:154-159 (rear_axle)",
+      "devkit_reference_offset_m": {
+        "value": 1.67,
+        "source": "nuplan/common/actor_state/vehicle_parameters.py:125-138 (get_pacifica_parameters cog_position_from_rear_axle)",
+        "applied": false
+      },
+      "status": "deviation - the contract has no rear-axle offset; only affects tracks within ~ +/-20 deg of the ego's lateral axis"
+    },
+    "collision_types": {
+      "source": "nuplan/planning/metrics/utils/collision_utils.py:25-32 (CollisionType)",
+      "STOPPED_EGO_COLLISION": 0,
+      "STOPPED_TRACK_COLLISION": 1,
+      "ACTIVE_FRONT_COLLISION": 2,
+      "ACTIVE_REAR_COLLISION": 3,
+      "ACTIVE_LATERAL_COLLISION": 4
+    }
+  },
+
+  "at_fault_rule": {
+    "source": "no_ego_at_fault_collisions.py:120-160 (classify_at_fault_collisions)",
+    "always_at_fault": ["ACTIVE_FRONT_COLLISION", "STOPPED_TRACK_COLLISION"],
+    "never_at_fault": ["STOPPED_EGO_COLLISION", "ACTIVE_REAR_COLLISION"],
+    "at_fault_if_ego_not_in_common_or_connected_route_objs": ["ACTIVE_LATERAL_COLLISION"],
+    "one_collision_per_track": {
+      "value": "first overlap timestamp only; a collided track is never re-counted",
+      "source": "no_ego_at_fault_collisions.py:87-117 (find_new_collisions, :91-92 assumption)"
+    },
+    "score_thresholds": {
+      "max_violation_threshold_vru": 0,
+      "max_violation_threshold_vehicle": 0,
+      "max_violation_threshold_object": 1,
+      "source": "nuplan/planning/script/config/common/simulation_metric/high_level/no_ego_at_fault_collisions_statistics.yaml (max_violation_threshold_*); scoring formula no_ego_at_fault_collisions.py:204-211, :213-234"
+    },
+    "track_groups": {
+      "VRUs": ["PEDESTRIAN", "BICYCLE"],
+      "vehicles": ["VEHICLE"],
+      "objects": ["TRAFFIC_CONE", "BARRIER", "CZONE_SIGN", "GENERIC_OBJECT"],
+      "source": "nuplan/planning/metrics/utils/collision_utils.py:12-22, :75-82"
+    }
+  },
+
+  "ttc": {
+    "source_file": "nuplan/planning/metrics/evaluation_metrics/common/time_to_collision_within_bound.py",
+    "time_step_size_s": {"value": 0.1, "source": "config .../high_level/time_to_collision_within_bound_statistics.yaml"},
+    "time_horizon_s": {"value": 3.0, "source": "same yaml"},
+    "least_min_ttc_s": {
+      "value": 0.95,
+      "source": "same yaml (least_min_ttc); comparison strict 'least_min_ttc < ttc' at time_to_collision_within_bound.py:474"
+    },
+    "stopped_speed_threshold_mps": {"value": 0.005, "source": "time_to_collision_within_bound.py:320 (compute_time_to_collision default)"},
+    "projection": {
+      "value": "constant speed along own heading; box length elongated by hypot(dx,dy)*time_horizon/time_step_size to pick relevant tracks, then stepwise pose projection at k*time_step_size for k = 1..29 (np.arange(0.1, 3.0, 0.1))",
+      "source": "time_to_collision_within_bound.py:119-129, :151-162, :192-236, :293-307"
+    },
+    "radius_m": {
+      "value": null,
+      "source": "not found",
+      "note": "No radius inflation in devkit TTC. The only radius is the in_collision circle pre-check (oriented_box.py:201-217), a conservative filter that does not change the result at its default."
+    },
+    "metric_boolean": {
+      "value": "all timestamps satisfy least_min_ttc < ttc (inf counts as within bound) -> True means no violation",
+      "source": "time_to_collision_within_bound.py:474, :487-492"
+    },
+    "ego_stopped_rule": {
+      "value": "ego_speed <= 0.005 -> TTC stays inf (no value) -> within bound True",
+      "source": "time_to_collision_within_bound.py:270-272, :351-352"
+    },
+    "at_fault_collision_rule": {
+      "value": "timestamp with an at-fault collision -> TTC = 0.0 -> within bound False",
+      "source": "time_to_collision_within_bound.py:265-268"
+    },
+    "track_filter": {
+      "value": "drop already-collided tracks; keep track if ahead (<30 deg) OR ((ego not in common/connected route objs OR ego in INTERSECTION layer) AND not behind (>150 deg))",
+      "source": "time_to_collision_within_bound.py:76-99; idm/utils.py:33-41 (is_agent_ahead), :44-52 (is_agent_behind)"
+    },
+    "not_portable_from_contract": [
+      "map-based lane-change timestamps + INTERSECTION layer in the track filter (:83-99)",
+      "ego box length/width absent from the ttc_within_bound signature (ego_box :149, :203-208)",
+      "ego rear-axle offset (angle reference, :90, :96)",
+      "at-fault collision timestamps -> TTC 0 (:265-268) need the collision geometry, i.e. ego dims"
+    ]
+  }
+}

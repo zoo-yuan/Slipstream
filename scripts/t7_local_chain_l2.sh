@@ -19,7 +19,7 @@ scripts/t7_insim_eval.sh artifacts/t7-realmaps-local/RM_n3l1_ft-final/models/$(b
 RET=$(.venv/bin/python -c "import json;print(json.load(open('artifacts/t7-realmaps-local/insim-RM_n3l1_ft-clean/RM_n3l1_ft/carla_fast/clean_n200/evaluation_summary.json'))['metrics_mean']['episode_return'])")
 log "L1 final in-sim clean return=$RET (rule threshold 1.98)"
 ARM=RM_full; AWK=$(python3 -c "print(1 if float('$RET')>1.98 else 0)"); [ "$AWK" = "1" ] && ARM=RM_full_ft
-LEFT=$(( $(date -d "05:15" +%s) - $(date +%s) - 1500 )); [ "$LEFT" -lt 1800 ] && LEFT=1800
+LEFT=$(( $(date -d "tomorrow 05:15" +%s) - $(date +%s) - 1500 )); [ "$LEFT" -lt 1800 ] && LEFT=1800
 log "L2 arm=$ARM budget_s=$LEFT face=12x80"
 mkdir -p artifacts/t7-local/$ARM
 CUDA_VISIBLE_DEVICES=0 PYTHONPATH=$PWD PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True setsid nohup .venv/bin/python scripts/t3_sweep.py --only-arm $ARM --face 12x80 --arm-budget-s $LEFT --total-budget-s $LEFT --art-dir artifacts/t7-local/$ARM --allow-kernel-drift > artifacts/t7-local/gpu0-$ARM.log 2>&1 < /dev/null &

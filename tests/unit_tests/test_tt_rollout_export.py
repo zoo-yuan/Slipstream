@@ -146,6 +146,77 @@ def test_eval_command_matches_what_build_reads(tmp_path):
         assert f"vec.num_envs={expected}" in cmd
 
 
+def _run_overrides(argv):
+    """Parse a `run` command line the way main() does and return the key=value eval overrides
+    (parser + command assembly only: nothing is executed, the checkpoint is never loaded)."""
+    args = ttx.build_parser().parse_args(["run", *argv])
+    cmd = ttx.build_eval_command(args.ckpt, args.map_dir, args.num_scenarios, args.scenario_length,
+                                 args.seed, args.out, device=args.device, scenario_offset=args.scenario_offset)
+    return [item for item in cmd if "=" in item]
+
+
+def test_run_cli_device_and_scenario_offset_default_add_nothing(tmp_path):
+    (tmp_path / "config.yaml").write_text("env:\n  dt: 0.3\n")
+    ckpt = tmp_path / "models" / "model.pt"
+    ckpt.parent.mkdir()
+    ckpt.write_bytes(b"never loaded: build_eval_command only resolves the path")
+    common = ["--ckpt", str(ckpt), "--map-dir", "/maps/dir", "--num-scenarios", "256",
+              "--scenario-length", "300", "--seed", "7"]
+    added = ("train.device=", "train.compile=", "eval.scenario_offset=")
+    # omitted, and an explicit 0: no TT-2a override reaches pufferl (the pre-TT-2a command)
+    for extra in ([], ["--scenario-offset", "0"]):
+        items = _run_overrides([*common, "--out", str(tmp_path / "o"), *extra])
+        assert not [item for item in items if item.startswith(added)]
+    # the rest of the command is untouched
+    assert {"train.seed": "7", "vec.seed": "7", "env.dt": "0.3", "eval.num_scenarios": "256",
+            "eval.action_selection": "mean"} <= dict(item.split("=", 1) for item in items)
+
+
+def test_run_cli_device_cpu_pins_cpu_and_no_compile(tmp_path):
+    (tmp_path / "config.yaml").write_text("env:\n  dt: 0.3\n")
+    ckpt = tmp_path / "models" / "model.pt"
+    ckpt.parent.mkdir()
+    ckpt.write_bytes(b"never loaded")
+    items = _run_overrides(["--ckpt", str(ckpt), "--map-dir", "/maps/dir", "--num-scenarios", "256",
+                            "--scenario-length", "300", "--seed", "7", "--out", str(tmp_path / "o"),
+                            "--device", "cpu"])
+    # scripts/g1_eval.py G1_CPU branch: CPU also drops torch.compile
+    assert "train.device=cpu" in items and "train.compile=false" in items
+    assert not [item for item in items if item.startswith("eval.scenario_offset=")]
+    items = _run_overrides(["--ckpt", str(ckpt), "--map-dir", "/maps/dir", "--num-scenarios", "256",
+                            "--scenario-length", "300", "--seed", "7", "--out", str(tmp_path / "o"),
+                            "--device", "cuda"])
+    assert "train.device=cuda" in items and "train.compile=false" not in items
+
+
+def test_run_cli_scenario_offset_is_passed_through(tmp_path):
+    (tmp_path / "config.yaml").write_text("env:\n  dt: 0.3\n")
+    ckpt = tmp_path / "models" / "model.pt"
+    ckpt.parent.mkdir()
+    ckpt.write_bytes(b"never loaded")
+    # 3 shards x 256 scenarios: window i is [i*256, (i+1)*256), one seed on the command line
+    for shard in range(3):
+        items = _run_overrides(["--ckpt", str(ckpt), "--map-dir", "/maps/dir", "--num-scenarios", "256",
+                                "--scenario-length", "300", "--seed", "7", "--out", str(tmp_path / f"o{shard}"),
+                                "--scenario-offset", str(shard * 256)])
+        assert f"eval.scenario_offset={shard * 256}" in items
+        assert len([item for item in items if item.startswith("eval.scenario_offset=")]) == 1
+        assert "train.seed=7" in items  # the CLI seed; pufferl derives its own shard seed
+
+
+@pytest.mark.parametrize("argv", [
+    ["--scenario-offset", "-1"],  # config_schema: NONNEGATIVE_INT_CONSTRAINT
+    ["--scenario-offset", "abc"],
+    ["--device", "gpu"],
+])
+def test_run_cli_rejects_bad_offset_and_device(argv):
+    ckpt = Path("never-read.pt")
+    with pytest.raises(SystemExit):
+        ttx.build_parser().parse_args(["run", "--ckpt", str(ckpt), "--map-dir", "/maps/dir",
+                                       "--num-scenarios", "1", "--scenario-length", "300", "--seed", "0",
+                                       "--out", "never-created", *argv])
+
+
 def test_teacher_alignment_check_separates_frames():
     rng = np.random.default_rng(1)
     T = 400

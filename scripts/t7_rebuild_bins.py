@@ -30,7 +30,7 @@ B) SPDZONE1 section. Real-map bins carry none (has_zone_section=False), so the E
    different zones — so only the DENSITY is transferable):
      - ids contiguous 0..n-1, exactly one posted limit per zone, junction lanes are -1;
      - 182 zones over 1573 zoned lanes = 8.6 lanes/zone pooled (per-town mean 4.8-12.3);
-     - zone bbox diagonal: per-town median 81-174 m, p90 189-466 m.
+     - zone bbox diagonal: per-town median 81-174 m, p90 188.8-341.7 m (measured by carla_zone_reference on lab42, 2026-11-26).
    Rule used here (same-limit lanes, connected through entry/exit links, merged shortest gap
    first while the merged bbox diagonal stays <= ZONE_MAX_BBOX_DIAG_M = 200 m — inside CARLA's
    p90 range). Every drive lane gets a zone >= 0 (the lane's verification gate). Lanes with no
@@ -75,7 +75,7 @@ import data_utils.mirror_map_bin as mbin  # noqa: E402
 GRID_CELL_SIZE_M = np.float32(5.0)  # drive/constants.h GRID_CELL_SIZE
 MAX_ENTITIES_PER_CELL = 64  # drive/constants.h; training semantics, never raised (docs/lessons.md)
 INVALID_POSITION = -10000.0  # drive/constants.h
-ZONE_MAX_BBOX_DIAG_M = 200.0  # inside the CARLA zones' measured p90 range (189-466 m), see module docstring
+ZONE_MAX_BBOX_DIAG_M = 200.0  # inside the CARLA zones' measured per-town p90 range (188.8-341.7 m), see module docstring
 CARLA_BIN_DIR = Path(__file__).resolve().parents[1] / "pufferlib/resources/drive/binaries/carla"
 
 # t3_sweep.py arm "E3_lane_progv1" env-side recipe (train.ent_coef is train-side). Everything else

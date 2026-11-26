@@ -1,6 +1,7 @@
 # STATE
 
 As-of: 98abd1b（夜班双卡战役：E3@4×=v5 最强 ret 5.32/速度 4.71(+88%)/coll 0.0018；16× N=2 闭环 → ADR-0009；效率轴+SPACeR 双采纳 → ADR-0010）
+（2026-11-21 夜战：**E3 vegas 255 场景官方口径首读** score 0.6561（PDM 类：progress 0.657/comfort 0.776 弱项，speed 0.999/direction 0.986 强项）；**IL-BC 10 袋关轴**（标签 73.5% 单类退化实锤，BC 对基座无害 clean +0.18 → BC-as-regularizer 备选）；**route 折返 bug 修复**（方向过滤+禁 re-entry，3046 曾 6 折返）；冻结诊断链补 obs int16 反量化 bug 修复；E5 剂量臂+vegas serial 因 GPU 故障两度中断（GPU1 Unknown Error 复发+整机重启循环）；lab42 不稳定期 watchdog 监听）
 （2026-11-19 晚：**G1 类型化落地**——Apollo perception 按类入 bin（2979 袋=143车+31骑行+4行人+216锥桶静态 objects，TRAFFICCONE 实为最大类）；viewer 三形分绘+导航绿线终通（五连环坑：zlib打包/锚失配/pyc/索引误用/变换外绘制——viz 交付立新门：playwright 截图+像素计数）；G1 冻结判读：3016 走通 0.945 / 3 停车袋合理 / 5 袋真冻结（3016 vs 3046 对照对在案）；S 链完（S1 4.42 低于 E3 基座 5.33 碰撞升10x，锚定疑过度收缩，S4 对照未跑）；val14 190 chunk 缺口三源全灭等 owner 源头；FAQ.md Q1-Q6 活文档启用）
 （2026-11-18 晚：**val14 零样本链路全通+首分在手**——16× 冠军 32 vegas 场景全计分（drivable 1.0/coll 0.9375/TTC 0.9375/舒适与进度 0.63-0.66 弱项）；两级 bin 抽稀+uint32 缓存（golden 双实证护航）；bag 审计三门闭环 99.30%；cap2048 关闭（等步数+6%不敌 16×）；mix-1600 终口径 2.796；MAX_ENTITIES=64 系训练语义（512 双机破 golden 实证）。P4 全量差 190 chunk（owner 侧）
 （2026-11-17：owner 立项物流效率口径；v4 自博弈与 v5 效率轴均代码就绪等 GPU；SPACeR KL 锚定已采纳待提案；lab42 内核已重建同步）

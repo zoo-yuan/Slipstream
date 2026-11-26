@@ -143,7 +143,9 @@ def test_bbox_union_matches_the_legacy_aoi_reader(tmp_path):
     bags, _ = t7.load_group_bags(pose_path, matched_path, MAP)
     legacy = aoi_from_bags(str(pose_path), str(matched_path), MAP, bags=[b["bag"] for b in bags])
     assert t7.bbox_union(b["bbox"] for b in bags) == legacy[:4]
-    assert legacy[4] == len(bags)
+    # The legacy 5th value counts matched ROWS without dedupe (b_ok is listed twice: 3), not
+    # bags (2) -- it is the reason load_group_bags exists, so it is not compared with len(bags).
+    assert legacy[4] == 3 and len(bags) == 2
 
 
 # ---------------------------------------------------------------------- cluster_bags --

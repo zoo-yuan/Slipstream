@@ -164,7 +164,7 @@ def cluster_bags(boxes, margin_m, max_side_m):
         if not np.isfinite(cost).any():
             break
         a, c = divmod(int(np.argmin(cost)), len(b))
-        b[a] = (lo[a, c, 0], lo[a, c, 1], hi[a, c, 2], hi[a, c, 3])
+        b[a] = (lo[a, c, 0], lo[a, c, 1], hi[a, c, 0], hi[a, c, 1])  # lo/hi: (n, n, 2) = (e, n)
         members[a] = sorted(members[a] + members[c])
         b = np.delete(b, c, axis=0)
         members.pop(c)

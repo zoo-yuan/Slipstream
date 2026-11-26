@@ -35,9 +35,11 @@ E3（v5 基座）只在 CARLA 8 城上训练（FAQ Q1），val14 0.6561 与临�
 3. 两条待验证线索升为下一步的靶子（优先于继续堆真实地图训练）：
    - **self-play 对手分布**：训练对手 = 自己；val14 / G1 的对手是 nuPlan 反应式车流 / log 回放车流。
      候选：异质/反应式对手进入训练（v4 快照池或 IDM/日志回放对手混训）。
-   - **整城 bin 可行驶区保真**：val14 drivable_area 0.86→0.75→0.44，而 in-sim（按我们的 bin）路外率仅 1–3%
-     → bin 的「路内」区域与 nuPlan drivable area 不一致（抽稀/步幅/回退车道宽 3.7 m/路口连接器）。
-     候选：bin 路内区域 vs nuPlan drivable area 逐点审计。
+   - **整城 bin 可行驶区保真（假说，未证实）**：val14 drivable_area 0.86→0.75→0.44，而 in-sim（按我们的 bin）
+     路外率仅 1–3%。代理审计（`scripts/t7_val14_da_audit.py`：val14 失败场景 obs replay 里的内核 offroad 标志 vs nuPlan 判定）
+     **结论不确定**：内核与 nuPlan 两个方向都不一致（L1：142 个 nuPlan 违规场景里 92 个内核全程判在路内；
+     E3/E5 的失败 replay 里 56–65% 的帧内核判路外而 nuPlan 合规率 0.86/0.92）——该标志不是好的判别量。
+     候选：按 nuPlan 地图 API 做四角 vs 中心的逐点审计（抽稀/步幅/回退车道宽 3.7 m/路口连接器）。
 4. 微调路线的保留条件：L3（带 CARLA 排练的微调）能否保住 val14——待补；保不住则微调只用于「明确放弃外部基准」的部署场景。
 
 ## 影响

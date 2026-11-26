@@ -260,6 +260,26 @@ def test_void_manifest_reads_old_result_files_without_touching_them(tmp_path):
     assert not (tmp_path / "VOID.json").exists(), "build_void_manifest only reads"
 
 
+def test_write_void_cli_needs_no_scenarios_or_models(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["g1_eval.py", "--write-void", str(tmp_path)])
+    assert g1e.main() == 0
+    assert (tmp_path / "VOID.json").is_file()
+
+
+def test_write_void_cli_never_overwrites(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["g1_eval.py", "--write-void", str(tmp_path)])
+    assert g1e.main() == 0
+    with pytest.raises(SystemExit, match="already exists"):
+        g1e.main()
+
+
+def test_eval_cli_requires_scenarios_and_models(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["g1_eval.py", "--scenarios", str(tmp_path)])
+    with pytest.raises(SystemExit) as exc:
+        g1e.main()
+    assert exc.value.code == 2  # argparse usage error
+
+
 def test_void_manifest_is_written_once(tmp_path):
     (tmp_path / "g1_results_v7.json").write_text("{}")
     assert g1e.write_void_manifest(tmp_path) == 0

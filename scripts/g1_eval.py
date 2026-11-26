@@ -475,9 +475,9 @@ def _json_default(obj):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--scenarios", required=True, help="dir of apollo__*.bin scenario bins")
-    ap.add_argument("--models", nargs="+", required=True,
-                    help="LABEL=ckpt_dir_or_pt ...")
+    ap.add_argument("--scenarios", help="dir of apollo__*.bin scenario bins (required unless --write-void)")
+    ap.add_argument("--models", nargs="+",
+                    help="LABEL=ckpt_dir_or_pt ... (required unless --write-void)")
     ap.add_argument("--benchmark", default="carla")
     ap.add_argument("--out", default=None,
                     help="results JSON; default artifacts/g1/g1_results_v8_<label>.json. "
@@ -491,6 +491,8 @@ def main():
     args = ap.parse_args()
     if args.write_void:
         return write_void_manifest(args.write_void)
+    if not args.scenarios or not args.models:
+        ap.error("--scenarios and --models are required")
 
     metrics_module = load_metrics_module()
     scenario_bins = sorted(Path(args.scenarios).glob("apollo__*.bin"))

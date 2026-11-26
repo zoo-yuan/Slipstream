@@ -17,6 +17,28 @@ def compute_effective_road_obs_count(max_count, dropout):
     return int(max_count * (1.0 - clipped_dropout))
 
 
+def stratified_map_deck(num_envs, num_maps, seed):
+    """训练模式的地图分配（2026-11-26 夜）：洗牌发牌，替代内核的有放回独立均匀抽图。
+
+    binding.shared() 在训练模式给每个 env 独立抽图（rng_below(shared_rng, num_maps)，有放回）：
+    n 个 env、m 张图时期望只有 m·(1−((m−1)/m)^n) 张在场，且整个训练期不再换图
+    （E3：8 图 × 16 env → 期望 7.06 张；真实地图池 14 图 × 16 env → 9.7 张）。
+    这里把 env i 的图换成「洗过的牌堆」的第 i % m 张：边缘分布仍均匀（见单测），
+    n ≥ m 时每张图必在场，n < m 时无重复。
+
+    seed: int 或 int 序列（传入 (random_seed, starting_map_counter) 保证可复现且逐次换牌）。
+    返回 list[int]，长度 num_envs，取值 [0, num_maps)。num_maps <= 1 时全 0。
+    """
+    num_envs = int(num_envs)
+    num_maps = int(num_maps)
+    if num_envs <= 0:
+        return []
+    if num_maps <= 1:
+        return [0] * num_envs
+    perm = np.random.default_rng(seed).permutation(num_maps)
+    return [int(perm[i % num_maps]) for i in range(num_envs)]
+
+
 class Drive(pufferlib.PufferEnv):
     def __init__(
         self,
@@ -708,6 +730,11 @@ class Drive(pufferlib.PufferEnv):
             eval_map_indices=self.eval_map_indices,
             goal_radius=self.goal_radius,
         )
+        if not self.eval_mode and self.num_maps > 1 and len(map_ids) > 1:
+            # 训练模式：洗牌发牌，保证地图池里每张图都在场（边缘分布仍均匀；见 stratified_map_deck）。
+            map_ids = stratified_map_deck(
+                    num_envs, min(self.num_maps, len(self.map_files)), (self.random_seed, self.starting_map_counter)
+                )
         # In eval mode, don't wrap counter - allows termination condition to work correctly
         self.starting_map_counter = self.starting_map_counter + maps_consumed
         # Set once a worker has evaluated its whole map window; a frozen worker
@@ -1069,6 +1096,10 @@ class Drive(pufferlib.PufferEnv):
                     num_eval_scenarios=self.current_num_eval_scenarios,  # Use the dynamic size here
                     eval_map_indices=remaining_map_indices,
                     goal_radius=self.goal_radius,
+                )
+                if not self.eval_mode and self.num_maps > 1 and len(map_ids) > 1:
+                    map_ids = stratified_map_deck(
+                    num_envs, min(self.num_maps, len(self.map_files)), (self.random_seed, self.starting_map_counter)
                 )
                 self.agent_offsets = agent_offsets
                 self.map_ids = map_ids

@@ -26,6 +26,7 @@ printf '%s\n' "
 set -u
 R=$R; V=$V; BASE=$BASE; CKPT=$CKPT; LABEL=$LABEL; N=$N; TOKENS=$TOKENS
 export BASE LABEL CKPT N TOKENS R   # 内层 bash -c 需要（2026-11-26 23:45 首发失败：未 export → 路径展开成 /table.txt）
+PY=$R/.venv/bin/python; export PY   # 这条 ssh 路径不经过 t7_deploy --sh，PY 从未定义 → 聚合步 'scripts/val14_pdm.py: 权限不够'（A1/L1 两次，2026-11-27 01:40 修）
 [ -f \"\$CKPT\" ] || { echo \"no ckpt on lab42: \$CKPT\" >&2; exit 2; }
 [ -e \"\$BASE/\$LABEL\" ] && { echo \"OUT exists: \$BASE/\$LABEL (use a new label)\" >&2; exit 3; }
 mkdir -p \"\$BASE\"

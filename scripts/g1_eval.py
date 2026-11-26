@@ -21,16 +21,30 @@ via move_expert), replays kept (.replay.zlib), then:
              the safe-driver log arc (the log is the metric denominator, not
              supervision), plus the kernel episode_metrics progress_ratio.
 
-Usage (lab42): python scripts/g1_eval.py --scenarios artifacts/g1/scenarios \
-  --models E3=artifacts/t3-sweep/ckpt/E3_lane_progv1/models/< newest .pt > \
-           16x=artifacts/t3-f16-16x/ckpt/R_ent5_off23/models/< newest .pt > \
-  --out artifacts/g1/g1_results_10.json
+v8 (route doc .scratch/g1fix-route-2026-11-26.md section G, 2026-11-26) is the default:
+  harness : env.dt=0.1 (= log rate), collision/offroad_behavior=ignore, ego initial speed
+            seeded from the log by scripts/g1_eval_run.py, eval.action_selection left at the
+            pufferl default (mean), existing replays refused unless --force;
+  gate    : per bag, before any table row -- resolved dt/behaviours, hook stamp, first-step
+            displacement (gate_scenario); a failure marks the bag `invalid_harness` and the
+            process exits non-zero;
+  metrics : scripts/g1_metrics.score_scenario / aggregate (required, no fallback);
+  legacy  : the pre-v8 fields above are still computed and kept per row under
+            `legacy_v7_fields` for comparison only (not table metrics);
+  outputs : <out dir>/eval_v8/<label>/<stem>/, default --out artifacts/g1/g1_results_v8_<label>.json.
+
+Usage (lab42, CPU): G1_CPU=1 python scripts/g1_eval.py --run-evals \
+  --scenarios artifacts/g1/scenarios_v7 --models E3=<ckpt .pt>
+  python scripts/g1_eval.py --write-void artifacts/g1/g1   # VOID.json for the v1-v7 results
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -47,6 +61,20 @@ I32_ACTIVE, I32_STOPPED, I32_REMOVED, I32_LANE, I32_SLOT = 3, 4, 5, 6, 7
 SPEED_CAP = 20.0
 MOVING = 2.0
 
+V8_DT = 0.1  # = log rate: replay steps one log frame per sim step (benchmark.yaml:96 comment)
+V8_HOOK_VERSION = 1
+STAMP_NAME = "g1_hook_stamp.json"
+RESOLVED_NAME = "resolved_benchmark.yaml"
+V_LOG_MIN = 1.0  # m/s: at or below this the first-step displacement is not asserted
+D1_RATIO_MIN, D1_RATIO_MAX = 0.5, 1.5
+INVALID_HARNESS = "invalid_harness"
+VOID_RESULTS = (
+    "g1_results_10.json", "g1_results_10_mode.json", "g1_results_bc400_mode.json",
+    "g1_results_v2.json", "g1_results_v3.json", "g1_results_v4.json", "g1_results_v5.json",
+    "g1_results_v7.json",
+)
+VOID_REASON = "harness defects A①-⑤ (see .scratch/g1fix-route-2026-11-26.md)"
+
 
 def newest_model(ckpt_dir: Path) -> Path:
     models = sorted((ckpt_dir / "models").glob("model_puffer_drive_*.pt"))
@@ -57,16 +85,15 @@ def newest_model(ckpt_dir: Path) -> Path:
     return models[-1]
 
 
-import os
-
-
-import os
-
-
 def run_eval(benchmark, bin_path, model_path, out_dir, scenario_length, num_agents):
-    """One pufferl eval over ONE scenario bin (map_dir pinned to the file)."""
+    """One pufferl eval over ONE scenario bin (map_dir pinned to the file).
+
+    Same Hydra overrides as the pre-v8 command plus env.dt / collision_behavior /
+    offroad_behavior; pufferl main() is entered through scripts/g1_eval_run.py, whose
+    Drive.reset hook seeds the ego from the log. eval.action_selection is not overridden
+    (pufferl default `mean`); the pre-v8 G1_ACTION_SELECT=mode switch is not honoured."""
     cmd = [
-        PY, "-m", "pufferlib.pufferl", "eval", "puffer_drive", benchmark,
+        PY, str(REPO / "scripts" / "g1_eval_run.py"), benchmark,
         f"load_model_path={model_path}",
         f"env.map_dir={bin_path}",
         "env.simulation_mode=replay",
@@ -78,7 +105,6 @@ def run_eval(benchmark, bin_path, model_path, out_dir, scenario_length, num_agen
         "env.non_vehicle_controller=replay",
         "env.speed_limit_random_prob=0",  # G1 scenario bins carry no speed-zone section (v4/v5); E3 checkpoint config asks for randomization
         *(["train.device=cpu", "train.compile=false"] if os.environ.get("G1_CPU") == "1" else []),
-        *(["eval.action_selection=mode"] if os.environ.get("G1_ACTION_SELECT") == "mode" else []),
         f"eval.num_agents={num_agents}",
         f"env.scenario_length={scenario_length}",
         "env.init_step=0",
@@ -90,13 +116,22 @@ def run_eval(benchmark, bin_path, model_path, out_dir, scenario_length, num_agen
         f"eval.output_dir_name={out_dir}",
         "eval.output_subdir=g1",
         "wandb=False",
+        # v8 harness (route doc G, R2): gate_scenario reads these back from resolved_benchmark.yaml
+        f"env.dt={V8_DT}",
+        "env.collision_behavior=ignore",
+        "env.offroad_behavior=ignore",
     ]
     return cmd
 
 
-def load_replay(path):
+def eval_env(out_dir):
+    """Environment of one eval subprocess: hook on, stamp inside the bag's eval dir."""
+    return dict(os.environ, G1_EGO_LOG_INIT="1", G1_HOOK_STAMP=str(Path(out_dir) / STAMP_NAME))
+
+
+def load_replay(path, chunk_names=frozenset({"obs", "obs_scale", "agent_f32", "agent_i32"})):
     import pufferlib.viz
-    return pufferlib.viz.read_replay_zlib(str(path), chunk_names={"obs", "obs_scale", "agent_f32", "agent_i32"})
+    return pufferlib.viz.read_replay_zlib(str(path), chunk_names=set(chunk_names))
 
 
 def obb_overlap(ax, ay, ah, alen, awid, bx, by, bh, blen, bwid):
@@ -193,6 +228,7 @@ def attainment_with_bin_limits(replay, lane_limits):
 
 
 def evaluate_replay(replay_path, scenario_bin):
+    """Pre-v8 fields (kept for comparison only; the arc-length progress counts respawns)."""
     import data_utils.mirror_map_bin as mbin
     data = mbin.read_bin(scenario_bin)
     lane_limits = {r["id"]: r["speed_limit"] for r in data["roads"] if 0 <= r["type"] <= 9}
@@ -219,6 +255,223 @@ def evaluate_replay(replay_path, scenario_bin):
     }
 
 
+# ---------------------------------------------------------------- v8 gate + scoring
+def first_step_disp(ego_xy):
+    """d1 = distance the ego moves between replay frames 0 and 1 (m); None if < 2 frames."""
+    xy = np.asarray(ego_xy, dtype=np.float64).reshape(-1, 2)
+    return float(np.hypot(*(xy[1] - xy[0]))) if len(xy) >= 2 else None
+
+
+def first_step_ratio(d1, v_log, dt):
+    """d1 / (v_log * dt): 1.0 = the ego covered exactly one dt of its logged speed."""
+    return float(d1) / (float(v_log) * float(dt))
+
+
+def gate_scenario(resolved, stamp, ego_xy, v_log):
+    """Table gate for one bag (route doc G, R2 + hook rule 5). Pure.
+
+    resolved: parsed resolved_benchmark.yaml (or None); stamp: parsed hook stamp (or None);
+    ego_xy: replay ego x/y per frame from frame 0 (or None); v_log: logged ego speed at
+    init_step (m/s, or None). -> {ok, failures, ... the numbers the checks ran on}.
+    """
+    g = {"ok": True, "failures": [], "resolved_dt": None, "collision_behavior": None,
+         "offroad_behavior": None, "action_selection": None, "hook_version": None,
+         "stamp_valid": None, "v_log": None, "first_step_disp_m": None,
+         "first_step_ratio": None, "first_step_checked": False}
+    args_cfg = resolved.get("args") if isinstance(resolved, dict) else None
+    env_cfg = args_cfg.get("env") if isinstance(args_cfg, dict) else None
+    if not isinstance(env_cfg, dict):
+        g["failures"].append(f"{RESOLVED_NAME} missing or has no args.env")
+    else:
+        g["resolved_dt"] = env_cfg.get("dt")
+        g["collision_behavior"] = env_cfg.get("collision_behavior")
+        g["offroad_behavior"] = env_cfg.get("offroad_behavior")
+        eval_cfg = args_cfg.get("eval")
+        g["action_selection"] = eval_cfg.get("action_selection") if isinstance(eval_cfg, dict) else None
+        dt = g["resolved_dt"]
+        if not (isinstance(dt, (int, float)) and not isinstance(dt, bool) and abs(dt - V8_DT) <= 1e-9):
+            g["failures"].append(f"resolved env.dt={dt!r}, expected {V8_DT}")
+        if g["collision_behavior"] != "ignore":
+            g["failures"].append(f"resolved env.collision_behavior={g['collision_behavior']!r}, expected 'ignore'")
+        if g["offroad_behavior"] != "ignore":
+            g["failures"].append(f"resolved env.offroad_behavior={g['offroad_behavior']!r}, expected 'ignore'")
+    if not isinstance(stamp, dict):
+        g["failures"].append(f"hook stamp {STAMP_NAME} missing")
+    else:
+        g["hook_version"] = stamp.get("hook_version")
+        g["stamp_valid"] = stamp.get("valid")
+        if g["hook_version"] != V8_HOOK_VERSION:
+            g["failures"].append(f"hook_version={g['hook_version']!r}, expected {V8_HOOK_VERSION}")
+        elif g["stamp_valid"] != 1:
+            g["failures"].append("hook stamp valid=0: the ego was not seeded from the log")
+    if v_log is None:
+        g["failures"].append("v_log unavailable: no logged ego speed at init_step")
+    else:
+        g["v_log"] = round(float(v_log), 4)
+    if g["v_log"] is not None and g["v_log"] > V_LOG_MIN:
+        g["first_step_checked"] = True
+        d1 = first_step_disp(ego_xy) if ego_xy is not None else None
+        if d1 is not None:
+            g["first_step_disp_m"] = round(d1, 4)
+        if d1 is None:
+            g["failures"].append("replay has no frames 0-1 for the first-step displacement")
+        elif isinstance(g["resolved_dt"], (int, float)):
+            g["first_step_ratio"] = r = round(first_step_ratio(d1, g["v_log"], g["resolved_dt"]), 4)
+            if not D1_RATIO_MIN <= r <= D1_RATIO_MAX:
+                g["failures"].append(
+                    f"first-step displacement d1={d1:.3f}m, d1/(v_log*dt)={r:.3f} outside "
+                    f"[{D1_RATIO_MIN}, {D1_RATIO_MAX}] (v_log={g['v_log']} m/s, dt={g['resolved_dt']})")
+    g["ok"] = not g["failures"]
+    return g
+
+
+def find_replays(out_dir):
+    return sorted(Path(out_dir).glob("**/*.replay.zlib"))
+
+
+def check_replay_reuse(out_dirs, force):
+    """-> eval dirs that already hold a replay and must be cleared ([] = nothing to clear).
+    Raises SystemExit when such a dir exists and force is off: v8 never scores or overwrites
+    a replay it did not produce in this run."""
+    stale = [Path(d) for d in out_dirs if find_replays(d)]
+    if stale and not force:
+        raise SystemExit("refusing to reuse existing replays (re-run with --force to clear):\n  "
+                         + "\n  ".join(str(d) for d in stale))
+    return stale
+
+
+def load_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def load_resolved(path):
+    import yaml
+    with open(path, encoding="utf-8") as handle:
+        return yaml.safe_load(handle)
+
+
+def log_speed_at(bin_path, k):
+    """Logged ego speed hypot(vx, vy) at log frame k (m/s); None if that frame is not valid."""
+    import data_utils.mirror_map_bin as mbin
+    cols = mbin.read_bin(bin_path)["agents"][0]["cols"]
+    if not 0 <= k < len(cols["valid"]) or int(cols["valid"][k]) != 1:
+        return None
+    return float(np.hypot(cols["vx"][k], cols["vy"][k]))
+
+
+def load_metrics_module():
+    """scripts/g1_metrics.py is REQUIRED by v8 (contract: score_scenario, aggregate)."""
+    try:
+        return importlib.import_module("scripts.g1_metrics")
+    except ModuleNotFoundError as exc:
+        raise SystemExit(
+            f"v8 needs scripts/g1_metrics.py (pending merge); there is no fallback. Import error: {exc}") from exc
+
+
+def _read(fn, *args):
+    """-> (value, error text): never raises; the error is reported through the gate."""
+    try:
+        return fn(*args), None
+    except Exception as exc:  # noqa: BLE001
+        return None, f"{type(exc).__name__}: {exc}"
+
+
+def score_bag(bin_path, out_dir, metrics_module):
+    """Read one bag's eval outputs -> row. Any gate failure -> valid=False, invalid_harness."""
+    out_dir = Path(out_dir)
+    replays = find_replays(out_dir)
+    resolved_paths = sorted(out_dir.glob(f"**/{RESOLVED_NAME}"))
+    stamp = load_json(out_dir / STAMP_NAME)
+    k = stamp.get("init_step") if isinstance(stamp, dict) and isinstance(stamp.get("init_step"), int) else 0
+    extra = []
+    v_log, err = _read(log_speed_at, bin_path, k)
+    if err:
+        extra.append(f"log speed: {err}")
+    elif v_log is None:
+        extra.append(f"log frame {k} of the scenario bin is invalid: no logged ego speed")
+    resolved = None
+    if len(resolved_paths) != 1:
+        extra.append(f"{len(resolved_paths)} {RESOLVED_NAME} files under {out_dir}, expected 1")
+    else:
+        resolved, err = _read(load_resolved, resolved_paths[0])
+        if err:
+            extra.append(f"resolved config: {err}")
+    ego_xy = None
+    if len(replays) != 1:
+        extra.append(f"{len(replays)} replays under {out_dir}, expected 1")
+    else:
+        ego_xy, err = _read(lambda: load_replay(replays[0], frozenset({"agent_f32"}))[1]["agent_f32"][:, 0, :2])
+        if err:
+            extra.append(f"replay: {err}")
+    gate = gate_scenario(resolved, stamp, ego_xy, v_log)
+    gate["failures"] = gate["failures"] + extra
+    gate["ok"] = not gate["failures"]
+    gate["stamp"] = stamp
+    base = {"bin": str(bin_path), "replay": str(replays[0]) if len(replays) == 1 else None,
+            "eval_dir": str(out_dir), "harness_gate": gate}
+    if not gate["ok"]:
+        return {**base, "valid": False, "reason": INVALID_HARNESS}
+    row, err = _read(metrics_module.score_scenario, bin_path, replays[0])
+    if err:  # a metric crash is a harness failure, never a skipped bag
+        gate["failures"].append(f"g1_metrics.score_scenario raised {err}")
+        gate["ok"] = False
+        return {**base, "valid": False, "reason": INVALID_HARNESS}
+    row["legacy_v7_fields"], err = _read(evaluate_replay, replays[0], bin_path)
+    if err:
+        row["legacy_v7_fields"] = {"error": err}
+    return {**base, **row, "harness_gate": gate}
+
+
+def build_void_manifest(directory, names=VOID_RESULTS, reason=VOID_REASON):
+    """One entry per pre-v8 result file: {file, status, mtime, size, sha256, reason}.
+    Only reads the old files. Result files neither listed nor v8 are reported, not voided."""
+    directory = Path(directory)
+    entries = []
+    for name in names:
+        path = directory / name
+        if not path.is_file():
+            entries.append({"file": name, "status": "missing",
+                            "reason": f"not present under {directory} when VOID.json was written"})
+            continue
+        stat = path.stat()
+        entries.append({
+            "file": name, "status": "void",
+            "mtime": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(stat.st_mtime)),
+            "size": stat.st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "reason": reason,
+        })
+    listed = set(names)
+    unlisted = sorted(p.name for p in directory.glob("g1_results*.json")
+                      if p.name not in listed and not p.name.startswith("g1_results_v8_"))
+    return {"schema": "g1_void_manifest", "as_of": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "directory": str(directory), "reason": reason, "files": entries,
+            "unlisted_result_files": unlisted}
+
+
+def write_void_manifest(directory):
+    """Write <directory>/VOID.json once (an existing manifest is never overwritten)."""
+    out = Path(directory) / "VOID.json"
+    if out.exists():
+        raise SystemExit(f"{out} already exists; not overwriting (remove it deliberately to regenerate)")
+    manifest = build_void_manifest(directory)
+    out.write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
+    print(json.dumps(manifest, indent=1, ensure_ascii=False))
+    return 0
+
+
+def _json_default(obj):
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.floating):
+        return float(obj)
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    raise TypeError(f"{type(obj).__name__} is not JSON serializable") {}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -226,79 +479,123 @@ def main():
     ap.add_argument("--models", nargs="+", required=True,
                     help="LABEL=ckpt_dir_or_pt ...")
     ap.add_argument("--benchmark", default="carla")
-    ap.add_argument("--out", default="artifacts/g1/g1_results_10.json")
+    ap.add_argument("--out", default=None,
+                    help="results JSON; default artifacts/g1/g1_results_v8_<label>.json. "
+                         "Eval dirs = <out dir>/eval_v8/<label>/<stem>")
     ap.add_argument("--run-evals", action="store_true",
-                    help="run pufferl eval (default: metrics only, from existing replays)")
+                    help="run pufferl eval (default: metrics only, from existing v8 replays)")
+    ap.add_argument("--force", action="store_true",
+                    help="clear eval dirs that already hold replays (default: refuse)")
+    ap.add_argument("--write-void", metavar="DIR",
+                    help="write DIR/VOID.json for the v1-v7 result files, then exit")
     args = ap.parse_args()
+    if args.write_void:
+        return write_void_manifest(args.write_void)
 
+    metrics_module = load_metrics_module()
     scenario_bins = sorted(Path(args.scenarios).glob("apollo__*.bin"))
-    results = {"as_of": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
-               "n_scenarios": len(scenario_bins), "models": {}, "per_scenario": {}}
+    if not scenario_bins:
+        raise SystemExit(f"no apollo__*.bin under {args.scenarios}")
+    models = {}
+    for spec in args.models:
+        label, sep, path = spec.partition("=")
+        if not sep or not label or not path:
+            raise SystemExit(f"--models expects LABEL=ckpt_dir_or_pt, got {spec!r}")
+        model = Path(path)
+        models[label] = newest_model(model) if model.is_dir() else model
+    if args.out and len(models) > 1:
+        raise SystemExit("--out names one file; with several --models labels leave it unset")
 
     import data_utils.mirror_map_bin as mbin
-    for label, spec in (m.split("=", 1) for m in args.models):
-        model = Path(spec)
-        if model.is_dir():
-            model = newest_model(model)
-        results["models"][label] = {"ckpt": str(model)}
+    plans = {}  # (label, stem) -> model / results file / eval dir / env sizes
+    for label, model in models.items():
+        out = (Path(args.out).absolute() if args.out
+               else Path("artifacts/g1").absolute() / f"g1_results_v8_{label}.json")
         for bin_path in scenario_bins:
             data = mbin.read_bin(bin_path)
-            T = data["agents"][0]["T"] if data["agents"] else 0
-            n_agents = len(data["agents"])
-            out_dir = (Path(args.out).parent / "eval" / label / bin_path.stem).absolute()
-            if args.run_evals:
-                import shutil
-                shutil.rmtree(out_dir, ignore_errors=True)
-                cmd = run_eval(args.benchmark, bin_path, model, out_dir, max(1, T - 1), n_agents)
-                log = out_dir.parent / f"{bin_path.stem}.log"
-                log.parent.mkdir(parents=True, exist_ok=True)
-                with open(log, "w") as lf:
-                    rc = subprocess.call(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=REPO)
-                if rc != 0:
-                    results["per_scenario"].setdefault(label, {})[bin_path.stem] = {
-                        "eval_rc": rc, "log": str(log)}
-                    continue
-            replays = sorted(out_dir.glob("**/*.replay.zlib"))
-            if not replays:
-                results["per_scenario"].setdefault(label, {})[bin_path.stem] = {
-                    "error": "no replay bundle", "out_dir": str(out_dir)}
-                continue
-            try:
-                metrics = evaluate_replay(replays[0], bin_path)
-            except Exception as exc:  # noqa: BLE001
-                metrics = {"error": f"{type(exc).__name__}: {exc}"}
-            metrics["replay"] = str(replays[0])
-            results["per_scenario"].setdefault(label, {})[bin_path.stem] = metrics
-            print(f"[{label}] {bin_path.stem}: {json.dumps(metrics)[:220]}", flush=True)
+            plans[(label, bin_path.stem)] = {
+                "model": model, "out": out,
+                "eval_dir": out.parent / "eval_v8" / label / bin_path.stem,
+                "scenario_length": max(1, data["agents"][0]["T"] - 1) if data["agents"] else 1,
+                "num_agents": len(data["agents"]),
+            }
+    if args.run_evals:
+        stale = check_replay_reuse((p["eval_dir"] for p in plans.values()), args.force)
+        import shutil
+        for d in stale:
+            shutil.rmtree(d, ignore_errors=True)
 
-    # aggregate three-party readings per model (defensive: keys may be absent per-row)
-    import numpy as _np
-    for label, scen in results["per_scenario"].items():
-        ok = [m for m in scen.values() if "attainment" in m]
-        def _agg(key_path, cast=float):
-            vals = []
-            for m in ok:
-                v = m
-                for k in key_path:
-                    v = v.get(k) if isinstance(v, dict) else None
-                    if v is None: break
-                if isinstance(v, (int, float)): vals.append(cast(v))
-            return (float(_np.mean(vals)) if vals else None)
-        agg = {
-            "n": len(ok),
-            "collision_scenarios": sum(1 for m in ok if m.get("collision", {}).get("any_collision")),
-            "ego_forward_steps_total": sum(m.get("collision", {}).get("ego_forward_steps", 0) for m in ok),
-            "bg_intrusion_steps_total": sum(m.get("collision", {}).get("bg_intrusion_steps", 0) for m in ok),
-            "attainment@1.0_mean": _agg(["attainment", "attainment@1.0"]),
-            "attained@1_sum": sum(m.get("attainment", {}).get("attained@1", 0) for m in ok),
-            "steps_included_sum": sum(m.get("attainment", {}).get("steps_included", 0) for m in ok),
-            "route_progress_mean": _agg(["route_progress_vs_safedriver"]),
+    rc = 0
+    for label, model in models.items():
+        rows = {}
+        for bin_path in scenario_bins:
+            plan = plans[(label, bin_path.stem)]
+            eval_dir, stem = plan["eval_dir"], bin_path.stem
+            if args.run_evals:
+                eval_dir.mkdir(parents=True, exist_ok=True)
+                cmd = run_eval(args.benchmark, bin_path, plan["model"], eval_dir,
+                               plan["scenario_length"], plan["num_agents"])
+                log = eval_dir.parent / f"{stem}.log"
+                with open(log, "w") as lf:
+                    proc_rc = subprocess.call(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=REPO,
+                                              env=eval_env(eval_dir))
+                if proc_rc != 0:
+                    rows[stem] = {"valid": False, "reason": INVALID_HARNESS, "eval_rc": proc_rc,
+                                  "bin": str(bin_path), "eval_dir": str(eval_dir), "log": str(log),
+                                  "harness_gate": {"ok": False, "failures": [f"eval subprocess rc={proc_rc}"]}}
+                    print(f"[{label}] {stem}: eval rc={proc_rc} -> {log}", flush=True)
+                    continue
+            rows[stem] = score_bag(bin_path, eval_dir, metrics_module)
+            row, g = rows[stem], rows[stem]["harness_gate"]
+            print(f"[{label}] {stem}: valid={row['valid']} reason={row['reason']} "
+                  f"d1={g.get('first_step_disp_m')}m ratio={g.get('first_step_ratio')} "
+                  f"dt={g.get('resolved_dt')} stamp_v={g.get('hook_version')}"
+                  + ("" if g["ok"] else f" FAIL={g['failures']}"), flush=True)
+
+        row_list = list(rows.values())
+        invalid_harness = sorted(s for s, r in rows.items() if r["reason"] == INVALID_HARNESS)
+        rc = rc or (1 if invalid_harness else 0)
+        aggregate = metrics_module.aggregate(row_list)
+        results = {
+            "schema": "g1_results_v8",
+            "as_of": time.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "model": {"label": label, "ckpt": str(model)},
+            "scenarios_dir": str(Path(args.scenarios).absolute()),
+            "benchmark": args.benchmark,
+            "harness": {
+                "version": "v8",
+                "eval_dt": V8_DT, "collision_behavior": "ignore", "offroad_behavior": "ignore",
+                "action_selection": "mean",
+                "action_selection_source": "pufferl eval default (pufferlib/config/puffer_drive.yaml "
+                                          "action_selection: mean), not overridden; per-bag resolved value "
+                                          "in rows[*].harness_gate.action_selection",
+                "ego_log_init": "G1_EGO_LOG_INIT=1 -> scripts/g1_eval_run.py Drive.reset hook "
+                                f"(hook_version {V8_HOOK_VERSION})",
+                "gate": [f"resolved {RESOLVED_NAME}: env.dt=={V8_DT}, collision_behavior==ignore, "
+                         "offroad_behavior==ignore",
+                         f"hook stamp {STAMP_NAME}: hook_version=={V8_HOOK_VERSION} and the ego was seeded",
+                         f"first-step displacement: v_log>{V_LOG_MIN:g} m/s -> "
+                         f"{D1_RATIO_MIN} <= d1/(v_log*dt) <= {D1_RATIO_MAX}"],
+                "replay_reuse": "refused unless --force",
+                "metrics_module": getattr(metrics_module, "__file__", None),
+            },
+            "n_total": len(row_list),
+            "aggregate": aggregate,
+            "invalid_harness": invalid_harness,
+            "deviations": sorted({d for r in row_list for d in r.get("deviations", [])}),
+            "thresholds": next((r["thresholds"] for r in row_list if r.get("thresholds")), None),
+            "legacy_v7_fields_note": "rows[*].legacy_v7_fields = pre-v8 definitions kept for "
+                                     "comparison only (arc-length progress counts respawn jumps; "
+                                     "the collision split is the pseudo-collision bucket); not table metrics",
+            "rows": rows,
         }
-        results["models"][label]["aggregate"] = agg
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(json.dumps(results, indent=1))
-    print(f"[done] -> {args.out}")
+        out = plans[(label, scenario_bins[0].stem)]["out"]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(results, indent=1, default=_json_default))
+        print(f"[done] -> {out}  n_valid={aggregate['n_valid']}/{len(row_list)} "
+              f"invalid_harness={invalid_harness or 0}", flush=True)
+    return rc
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

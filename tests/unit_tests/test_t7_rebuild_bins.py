@@ -49,6 +49,7 @@ def _edge(road_id, xy):
     return {
         "id": road_id,
         "type": EDGE,
+        "S": len(xy),  # read_bin always yields S; write_bin sizes the vertex arrays from it
         "x": tuple(float(x) for x, _ in xy),
         "y": tuple(float(y) for _, y in xy),
         "z": tuple(0.0 for _ in xy),
@@ -57,6 +58,10 @@ def _edge(road_id, xy):
 
 
 def _write(path, roads, lane_graph=None, traffic=(), has_zone_section=False):
+    """Write a micro bin the way nuplan_bridge.write_drive_bin writes real map bins."""
+    for t in traffic:
+        t.setdefault("junction_id", -1)
+        t.setdefault("phase_idx", -1)
     data = {
         "agents": [],
         "roads": roads,
@@ -69,12 +74,18 @@ def _write(path, roads, lane_graph=None, traffic=(), has_zone_section=False):
         "log_dt": 0.0,
         "objects_of_interest": (),
         "tracks_to_predict": (),
-        "has_phase_section": False,
+        # the kernel loader and read_bin only accept the width / zone sections behind a phase section
+        "has_phase_section": True,
         "has_width_section": True,
         "has_zone_section": has_zone_section,
     }
     mbin.write_bin(data, path)
     return mbin.read_bin(path)
+
+
+def _f32(values):
+    """`values` as a bin stores them: every scalar in a bin is float32."""
+    return tuple(float(np.float32(v)) for v in values)
 
 
 def _lane_signature(roads):
@@ -153,12 +164,14 @@ def test_thin_cells_to_cap_69_entity_cell():
     assert len(untouched) == 27
 
 
-def test_thinned_hot_cell_bin_passes_kernel_and_unthinned_fails(tmp_path):
+def test_thinned_hot_cell_bin_passes_kernel_and_unthinned_fails(tmp_path, capfd):
     binding = pytest.importorskip("pufferlib.ocean.drive.binding")
     raw = tmp_path / "hot_unthinned.bin"
     _write(raw, _hot_cell_roads())
     with pytest.raises(RuntimeError):
         binding.map_cache_preload(map_files=[str(raw)], **PRELOAD_KWARGS)
+    # rejected by the cell cap, not by a malformed file (the kernel raises RuntimeError for both)
+    assert "Grid cell 1 holds 69 road entities, exceeding MAX_ENTITIES_PER_CELL 64" in capfd.readouterr().err
 
     data = {"roads": _hot_cell_roads(), "traffic": [], "agents": []}
     rebuild.thin_cells_to_cap(data)
@@ -206,7 +219,7 @@ def test_thin_cells_to_cap_drops_whole_edge_and_remaps_indices(tmp_path):
     assert len(back["roads"]) == len(roads) - 1 and len(lanes) == 2
     # L0 is now element 0, L1 element 2: the surviving edge sits between them.
     assert lanes[0]["x"] == roads[1]["x"] and lanes[1]["x"] == roads[3]["x"]
-    assert back["roads"][1]["type"] == EDGE and back["roads"][1]["y"] == roads[2]["y"]
+    assert back["roads"][1]["type"] == EDGE and back["roads"][1]["y"] == _f32(roads[2]["y"])
     assert lanes[0]["exit_lanes"] == (2,) and lanes[1]["entry_lanes"] == (0,)
     assert back["lane_graph"]["lane_ids"] == (0, 2)
     assert back["lane_graph"]["distances"] == graph["distances"]
@@ -215,7 +228,8 @@ def test_thin_cells_to_cap_drops_whole_edge_and_remaps_indices(tmp_path):
 
 
 def test_thin_cells_to_cap_refuses_when_lanes_alone_overflow():
-    roads = [nb._road_entry(i, LANE, [(8.5, 0.1 * i), (9.5, 0.1 * i)], speed_limit=11.18) for i in range(65)]
+    # 65 one-segment lanes, 5 cm apart -> 3.2 m of y, i.e. inside ONE kernel row (GRID_CELL_SIZE 5 m)
+    roads = [nb._road_entry(i, LANE, [(8.5, 0.05 * i), (9.5, 0.05 * i)], speed_limit=11.18) for i in range(65)]
     assert max(rebuild.kernel_cell_load(roads).values()) == 65
     with pytest.raises(ValueError, match="lanes alone"):
         rebuild.thin_cells_to_cap({"roads": roads, "traffic": [], "agents": []})
@@ -230,6 +244,8 @@ def _zone_roads():
     c = nb._road_entry(2, LANE, [(0.0, 10.0), (50.0, 10.0)], speed_limit=15.65)
     d = nb._road_entry(3, LANE, [(0.0, 20.0), (50.0, 20.0)], speed_limit=-1.0)  # no posted limit
     e = nb._road_entry(4, LANE, [(100.0, 0.0), (350.0, 0.0)], entry=[1], speed_limit=11.18)  # > 200 m from A
+    for r in (a, b, c, d, e):
+        r["widths"] = tuple([3.5] * r["S"])  # _write always emits a lane width section
     return [a, b, c, d, e]
 
 
@@ -249,7 +265,7 @@ def test_zone_section_round_trips_through_read_bin(tmp_path):
     back = mbin.read_bin(out)
     assert back["has_zone_section"] is True
     assert [r["speed_zone_idx"] for r in back["roads"]] == [0, 0, 1, 2, 3]
-    assert [r["speed_limit"] for r in back["roads"]] == [11.18, 11.18, 15.65, -1.0, 11.18]
+    assert [r["speed_limit"] for r in back["roads"]] == list(_f32([11.18, 11.18, 15.65, -1.0, 11.18]))
 
 
 def test_carla_zone_reference_density_town01():

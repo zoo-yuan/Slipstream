@@ -454,9 +454,6 @@ def run_validate_one(args):
     """Subprocess entry: validate one bin, write the verdict JSON. Exit status is 0 whenever the
     verdict was written (the verdict itself carries pass/fail); nonzero only on a crash."""
     result = validate_bin(args.validate_one, args.min_lanes, args.num_agents, args.smoke_steps, args.smoke_seed)
-    result["kernel_errors"] = [
-        line for line in capture_stderr_lines(lambda: None) if "[ERROR]" in line
-    ] if False else result.get("kernel_errors", [])
     Path(args.result).write_text(json.dumps(result, indent=1))
     log(f"[validate-one] {Path(args.validate_one).name}: passed={result['passed']}")
     return 0
@@ -531,6 +528,8 @@ def main(argv=None):
     ap.add_argument("--smoke-steps", type=int, default=50, help="smoke random-action steps")
     ap.add_argument("--smoke-seed", type=int, default=0)
     ap.add_argument("--validate-timeout-s", type=float, default=900.0)
+    ap.add_argument("--revalidate", action="store_true",
+                    help="do not reuse a passed <bin>.validate.json; run all gates again")
     ap.add_argument("--validate-one", metavar="BIN", help=argparse.SUPPRESS)
     ap.add_argument("--result", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)

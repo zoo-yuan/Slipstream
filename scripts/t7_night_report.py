@@ -123,7 +123,7 @@ def main():
         carla_rows.append([tag, name] + [f(m(r[face], k)) for face in ("clean", "mix") for k in ("episode_return", "offroad_rate", "num_goals_reached", "avg_speed_per_agent")])
 
     val14_rows = [val14_row("E3"), val14_row("CH16x"), val14_row("E5"), val14_row("A1"), val14_row("L1"), val14_row("L2"), val14_row("L3")]
-    g1_rows = [g1_row("E3"), g1_row("L1"), g1_row("A1"), g1_row("CH16x"), g1_row("L2"), g1_row("L3")]
+    g1_rows = [g1_row("E3"), g1_row("L1"), g1_row("A1"), g1_row("CH16x"), g1_row("E5"), g1_row("L2"), g1_row("L3")]
 
     e3v, a1v, l1v, l2v, e5v, ch16v, l3v = (J(C / f"val14_{x}.json") for x in ("E3", "A1", "L1", "L2", "E5", "CH16x", "L3"))
 
@@ -191,7 +191,7 @@ E-series 剂量臂 E5 {v(e5v,'score')}、16× 内部 return 冠军 {v(ch16v,'sco
 <b>③ 带排练的微调（L3：E3 初始化，CARLA 8 城 + nuPlan 4 城，360M 步）是今晚唯一「既适配真实地图、又不丢外部尺子」的路线。</b>
 val14 <b>{v(l3v,'score')}</b>（E3 {v(e3v,'score')} 的 85%；纯真实地图臂只有 0.17–0.31）：有责碰撞 {v(l3v,'no_ego_at_fault_collisions')} / 可行驶区 {v(l3v,'drivable_area_compliance')} / TTC {v(l3v,'time_to_collision_within_bound')} <b>均优于 E3</b>，
 舒适 {v(l3v,'ego_is_comfortable')} 持平；代价是行进 {v(l3v,'ego_is_making_progress')}（E3 {v(e3v,'ego_is_making_progress')}：81/255 不在推进，更安全但更慢）。
-CARLA 保持 96–98%（clean {carla_rows[4][2]} vs E3 {carla_rows[0][2]}）；in-sim 真实地图 {ins["L3"][2]}（E3 {ins["E3"][2]}）；G1 v9 进度 {g1_rows[5][4]}、沿线 {g1_rows[5][3].split("，")[0]}、舒适 {g1_rows[5][7]}。<br>
+CARLA 保持 96–98%（clean {carla_rows[4][2]} vs E3 {carla_rows[0][2]}）；in-sim 真实地图 {ins["L3"][2]}（E3 {ins["E3"][2]}）；G1 v9 进度 {g1_rows[6][4]}、沿线 {g1_rows[6][3].split("，")[0]}、舒适 {g1_rows[6][7]}。<br>
 对照：纯真实地图微调（L1，138M）in-sim 追平 A1（{ins["L1"][2]} vs {ins["A1"][2]}），G1 进度 {g1_rows[1][4]}，但 val14 <b>{v(l1v,'score')}</b>、CARLA {carla_rows[2][2]}——灾难性遗忘。</div>
 <div class="box note">
 <b>④ 结构（TerraTransfer++ Phase 2）</b>：rollout 导出 → flow-matching 轨迹教师 → 开环评估的骨架已就绪并有测试；
@@ -258,7 +258,7 @@ TT-2a 并行导出 ~20× rollout（教师 = A1，768 场景）。</div>
 <li><b>未做</b>：画廊页的浏览器渲染门（本机与 lab42 的 Python 环境均无 playwright 浏览器）；页面由既有 pufferl 渲染器产出，仅过链接门。</li>
 <li><b>不确定</b>：val14 可行驶区 vs 内核 offroad 的代理审计（两方向都不一致，该标志不是判别量）——「bin 保真」只是假说。</li>
 <li><b>未回答</b>：TT-2b（A1 真实地图回放触发 TT-1a 三道完整性守卫；无 ADE）。</li>
-<li><b>口径提醒</b>：in-sim 面与 G1 的样本量（n200 / 7 袋）；E5 的 in-sim / G1 未测（只补了 val14）。</li>
+<li><b>口径提醒</b>：in-sim 面与 G1 的样本量（n200 / 7 袋）；E5 只补了 val14 与 G1（未测 in-sim 真实地图）；16× 未测 in-sim。</li>
 </ul>
 
 <h2>6 · 时间线（lab42 时）</h2>

@@ -228,14 +228,16 @@ def test_ade_fde_hand_computed():
 
 
 def test_best_of_n_selection_rule():
-    """Select by the distance to the realized position at the 1 s index (index 2 at dt=0.5)."""
+    """Select by the distance to the realized position at 1 s = 2 steps = future_xy index 1."""
+    k = ttt.horizon_index(DT, 1.0, H)
+    assert k == 2
     gt = np.zeros((1, H, 2), dtype=np.float32)
     samples = np.zeros((1, 3, H, 2), dtype=np.float32)
-    samples[0, 0, 2] = [5.0, 0.0]
-    samples[0, 1, 2] = [0.5, 0.0]  # best at the 1 s index
-    samples[0, 2, 1] = [0.0, 0.0]  # good at 1 step but 9 m off at 1 s
-    samples[0, 2, 2] = [9.0, 0.0]
-    chosen = ttt.select_best_of_n(samples, gt, ttt.horizon_index(DT, 1.0, H))
+    samples[0, 0, k - 1] = [5.0, 0.0]
+    samples[0, 1, k - 1] = [0.5, 0.0]  # best at 1 s
+    samples[0, 2, 0] = [0.0, 0.0]  # exact at 1 step (0.5 s) but 9 m off at 1 s
+    samples[0, 2, k - 1] = [9.0, 0.0]
+    chosen = ttt.select_best_of_n(samples, gt, k)
     assert chosen["index"].tolist() == [1]
     assert np.allclose(chosen["trajectory"][0], samples[0, 1])
     assert np.allclose(chosen["selection_score"], [0.5])

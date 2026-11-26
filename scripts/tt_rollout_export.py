@@ -7,6 +7,7 @@ dataset: for every frame, the target is the policy's own realized 8 s future" (r
 line 300). Two stages, so the eval is never repeated when only the post-processing changes:
 
   run   --ckpt CKPT --map-dir DIR --num-scenarios N --scenario-length L --seed S --out DIR
+        [--device cpu|cuda] [--scenario-offset K]
         pufferl eval (benchmark ``carla``) with capture_observations + keep_zlib_replays and
         eval.action_selection=mean. Frames are spaced by the CHECKPOINT's config env.dt
         (env.dt + env.scenario_length are passed on the CLI): the carla benchmark's own
@@ -404,10 +405,18 @@ def entropy_nats(logits):
 # run
 # =====================================================================================
 
-def build_eval_command(ckpt, map_dir, num_scenarios, scenario_length, seed, out_dir):
-    """pufferl eval argv: python -m pufferlib.pufferl eval puffer_drive <benchmark> key=value..."""
+SHARD_SEED_MODULUS = 2**31  # config_schema.MAX_C_SEED + 1: pufferl's eval.scenario_offset seed arithmetic
+
+
+def build_eval_command(ckpt, map_dir, num_scenarios, scenario_length, seed, out_dir, device=None,
+                       scenario_offset=0):
+    """pufferl eval argv: python -m pufferlib.pufferl eval puffer_drive <benchmark> key=value...
+
+    device=None and scenario_offset=0 add no override: the command is the pre-TT-2a one.
+    device="cpu" appends train.device=cpu train.compile=false (scripts/g1_eval.py G1_CPU branch).
+    """
     ckpt_dt = float(checkpoint_env(ckpt)["dt"])
-    return [
+    cmd = [
         sys.executable, "-m", "pufferlib.pufferl", "eval", "puffer_drive", BENCHMARK,
         f"load_model_path={Path(ckpt).resolve()}",
         f"eval.map_dir={Path(map_dir).resolve()}",
@@ -425,6 +434,18 @@ def build_eval_command(ckpt, map_dir, num_scenarios, scenario_length, seed, out_
         f"vec.seed={seed}",
         "wandb=False",
     ]
+    if device is not None:
+        cmd.append(f"train.device={device}")
+        if device == "cpu":
+            cmd.append("train.compile=false")
+    if scenario_offset:
+        cmd.append(f"eval.scenario_offset={scenario_offset}")
+    return cmd
+
+
+def shard_seed(seed, scenario_offset):
+    """The seed pufferl actually runs with (pufferl.py eval: shard_seed = (train.seed + offset))."""
+    return (seed + scenario_offset) % SHARD_SEED_MODULUS
 
 
 def eval_result_dir(run_dir):
@@ -436,13 +457,16 @@ def run(args):
     out_dir = Path(args.out).resolve()
     if (out_dir / BENCHMARK).exists():  # pufferl's os.makedirs() has no exist_ok
         raise SystemExit(f"{out_dir / BENCHMARK} already exists; pufferl eval refuses to overwrite -- choose a new --out")
-    cmd = build_eval_command(args.ckpt, args.map_dir, args.num_scenarios, args.scenario_length, args.seed, out_dir)
+    cmd = build_eval_command(args.ckpt, args.map_dir, args.num_scenarios, args.scenario_length, args.seed, out_dir,
+                             device=args.device, scenario_offset=args.scenario_offset)
     child_env = dict(os.environ)
     child_env["PYTHONPATH"] = str(REPO) + (os.pathsep + child_env["PYTHONPATH"] if child_env.get("PYTHONPATH") else "")
     print("eval cmd: PYTHONPATH=" + child_env["PYTHONPATH"] + " " + " ".join(cmd), flush=True)
     started = time.time()
     rc = subprocess.call(cmd, cwd=REPO, env=child_env)
-    record = {"command": cmd, "cwd": str(REPO), "rc": rc, "wall_seconds": time.time() - started}
+    record = {"command": cmd, "cwd": str(REPO), "rc": rc, "wall_seconds": time.time() - started,
+              "scenario_offset": args.scenario_offset,
+              "effective_seed": shard_seed(args.seed, args.scenario_offset)}
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "tt_run.json").write_text(json.dumps(record, indent=1))
     print(f"eval rc={rc} wall={record['wall_seconds']:.1f}s", flush=True)
@@ -620,7 +644,16 @@ def build(args):
     return 0
 
 
-def main():
+def nonnegative_int(text):
+    """argparse type of --scenario-offset (config_schema NONNEGATIVE_INT_CONSTRAINT)."""
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must be >= 0, got {text}")
+    return value
+
+
+def build_parser():
+    """CLI of both subcommands (separate from main() so the command assembly is unit-testable)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     run_parser = sub.add_parser("run", help="pufferl eval -> .replay.zlib files")
@@ -630,6 +663,22 @@ def main():
     run_parser.add_argument("--scenario-length", type=int, required=True, help="steps per episode at the ckpt dt")
     run_parser.add_argument("--seed", type=int, required=True)
     run_parser.add_argument("--out", required=True, help="output dir (must not already hold a carla/ subdir)")
+    run_parser.add_argument("--device", default=None, choices=("cpu", "cuda"),
+                            help="train.device override for pufferl eval. Omitted: no override (pufferl's own "
+                                 "config layering decides; the previous behaviour). cpu: train.device=cpu "
+                                 "train.compile=false (scripts/g1_eval.py G1_CPU branch). cuda: train.device=cuda "
+                                 "(compile untouched).")
+    run_parser.add_argument("--scenario-offset", type=nonnegative_int, default=0,
+                            help="K >= 0, passed through as eval.scenario_offset=K (0 or omitted: not passed). K is "
+                                 "the first GLOBAL scenario index this process evaluates: with --num-scenarios M it "
+                                 "covers scenarios [K, K+M) (its workers take contiguous sub-windows), so "
+                                 "--scenario-offset i*M over i = 0..N-1 with the same M covers [0, N*M) once. "
+                                 "In eval mode the map is taken by that counter modulo the map count (binding.c "
+                                 "eval: map_id = (counter + i) %% num_maps), not drawn at random as in training. "
+                                 "NOTE pufferl also swaps the seed when K != 0: train.seed = vec.seed = "
+                                 "(--seed + K) %% 2**31 (pufferl.py eval shard_seed), so shards share the CLI "
+                                 "seed but not their scenario draws. A replay-mode map dir is refused when "
+                                 "K + M exceeds its number of .bin maps.")
     build_parser = sub.add_parser("build", help="replays -> npz shards + meta.json")
     build_parser.add_argument("--run-dir", required=True,
                               help="--out of the run subcommand (holds resolved_benchmark.yaml)")
@@ -639,6 +688,11 @@ def main():
     build_parser.add_argument("--max-align-ratio", type=float, default=0.5,
                               help="abort when teacher/replay agreement is worse than this ratio of the one-frame-"
                                    "shifted agreement (see teacher_alignment)")
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
     sys.exit(run(args) if args.command == "run" else build(args))
 

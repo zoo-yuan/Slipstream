@@ -260,8 +260,9 @@ def ego_is_making_progress(progress_ratio: float, min_progress_threshold: float 
 def driving_direction_compliance(ego_xy, route_xy, dt, frame_ok=None, time_horizon=1.0, compliance_threshold=2.0, violation_threshold=6.0) -> dict:
     """devkit driving_direction_compliance (driving_direction_compliance.py:96-100, :124-133).
 
-    Per-frame progress along the route (first frame 0), summed over the last n_horizon samples
-    (window [ind - n_horizon, ind], n_horizon = int(time_horizon / dt)). The most negative window sum in
+    Per-frame progress along the route (first frame 0), summed over the window [ind - n_horizon, ind]
+    (n_horizon = int(time_horizon / dt); the window holds n_horizon + 1 deltas, i.e. 1.1 s for the yaml's
+    time_horizon 1.0 at 10 Hz -- the devkit's arithmetic as written). The most negative window sum in
     metres gives: < compliance_threshold -> 1.0, < violation_threshold -> 0.5, else 0.0.
     -> {score, min_progress_m}."""
     s, _ = arclength_on_route(route_xy, ego_xy)
@@ -314,7 +315,7 @@ def ego_is_comfortable(accel_long, accel_lat, heading, dt, thresholds=None) -> d
     }
     checks = {}
     for name, values in signals.items():
-        low, high = float(thr[name]["min"]), float(th[name]["max"])
+        low, high = float(thr[name]["min"]), float(thr[name]["max"])
         bad = _within_bound(values, low, high)
         frames = np.flatnonzero(bad)
         distance = np.maximum(low - values, values - high)  # how far outside, per frame (<= 0 inside)
@@ -500,13 +501,17 @@ def threshold_sources(thresholds: dict) -> list[dict]:
     flat = []
 
     def walk(node, path):
-        if isinstance(node, dict):
-            if "value" in node and "source" in node:
+        if isinstance(node, dict) and "source" in node:
+            if "value" in node:  # one yaml constant per node
                 flat.append({"name": path, "value": node["value"], "source": node["source"]})
-            else:
-                for key, child in node.items():
-                    if not key.startswith("_"):
-                        walk(child, f"{path}.{key}" if path else key)
+            for key, child in node.items():  # min / max / window constants sharing the node's source
+                if isinstance(child, (int, float)) and not isinstance(child, bool) and key not in ("value",):
+                    flat.append({"name": f"{path}.{key}", "value": child, "source": node["source"]})
+            return
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if not key.startswith("_"):
+                    walk(child, f"{path}.{key}" if path else key)
 
     walk(thresholds, "")
     return flat

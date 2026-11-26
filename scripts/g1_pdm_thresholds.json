@@ -201,6 +201,11 @@
       "value": 5.0,
       "unit": "m",
       "source": "not found in devkit: route doc .scratch/g1fix-route-2026-11-26.md section B.1 / G (stationary_log: safe-driver log arc < 5 m)"
+    },
+    "early_removed_frame_max": {
+      "value": 2,
+      "unit": "replay frame",
+      "source": "not found in devkit: G1 harness ruling (parent, 2026-11-26 23:58). The ego removed / at an INVALID position within the first 2 frames = degenerate_route (bag 2991: retired at timestep 1 on a 0-1 m route, drive.h:1385-1390). A later removal is the kernel retiring a replay ego that reached the end of its logged route (bag 3016: frame 121 on a 40.5 m route): the scenario stays valid as route_completed_early and frames from the removal on are not scored."
     }
   }
 }

@@ -385,8 +385,10 @@ def _collision_metrics(frames: dict) -> tuple[float | None, float | None, list[s
         frames["ego_xyh"], frames["ego_len"], frames["ego_wid"], frames["ego_speed"],
         frames["others_xyh"], frames["others_len"], frames["others_wid"], frames["others_speed"], frames["others_types"],
     )
+    # per-frame validity mask: never-created / removed slots are skipped, never fed in as zeros at the origin
+    kwargs = {"others_active": frames["others_active"]}
     try:
-        result = module.at_fault_collision(*args, frames["dt"])
+        result = module.at_fault_collision(*args, frames["dt"], **kwargs)
     except Exception as exc:  # noqa: BLE001
         notes.append(f"no_ego_at_fault_collisions: at_fault_collision failed: {type(exc).__name__}: {exc}")
         result = None
@@ -399,7 +401,7 @@ def _collision_metrics(frames: dict) -> tuple[float | None, float | None, list[s
     else:
         notes.append("no_ego_at_fault_collisions: at_fault_collision returned None")
     try:
-        ttc = module.ttc_within_bound(*args, frames["dt"])
+        ttc = module.ttc_within_bound(*args, frames["dt"], **kwargs)
     except Exception as exc:  # noqa: BLE001
         notes.append(f"time_to_collision_within_bound: ttc_within_bound failed: {type(exc).__name__}: {exc}")
         ttc = None
@@ -418,7 +420,7 @@ def _median_or_zero(values: np.ndarray, axis: int) -> np.ndarray:
     return np.where(np.any(finite, axis=axis), median, 0.0)
 
 
-def _collision_inputs(agent_f32, agent_i32, n_frames: int, dt: float) -> dict:
+def _collision_inputs(agent_f32, agent_i32, n_frames: int, dt: float, others_active=None) -> dict:
     """Arrays for the collision contract from the replay chunks (all slots but the ego are 'others')."""
     a32 = agent_f32[:n_frames].astype(np.float64)
     i32 = agent_i32[:n_frames]
@@ -438,6 +440,7 @@ def _collision_inputs(agent_f32, agent_i32, n_frames: int, dt: float) -> dict:
         "others_len": _median_or_zero(len_wid[:, :, 0], axis=0),
         "others_wid": _median_or_zero(len_wid[:, :, 1], axis=0),
         "others_speed": np.where(others_valid, np.abs(a32[:, others, F32_SPD]), np.nan),
+        "others_active": others_active if others_active is not None else others_valid,
         "others_types": np.nan_to_num(np.median(i32[:n_frames, others, I32_TYPE].astype(np.float64), axis=0)),
         "dt": dt,
     }
@@ -447,8 +450,11 @@ def _collision_inputs(agent_f32, agent_i32, n_frames: int, dt: float) -> dict:
 def classify_validity(bin_data, replay, thresholds=None) -> dict:
     """-> {valid, reason, route_arc_m, log_arc_m, first_removed_frame, first_invalid_pos_frame}.
 
-    degenerate_route: route arc length < min_route_arc_m, or the ego is removed / at an INVALID position at
-    replay frame >= 1 (the hook forces removed=0 at frame 0, route doc G.6).
+    degenerate_route: route arc length < min_route_arc_m, or the ego is removed / at an INVALID position
+    within the first `early_removed_frame_max` frames (frame 0 excluded: the hook forces removed=0 there,
+    route doc G.6). A removal later in the window is the kernel retiring a replay ego that reached the end
+    of its logged route (drive.h:1385-1390): the scenario stays valid, `ego_retired_frame` records it and
+    score_from_data stops scoring at that frame (route completed early; parent ruling 2026-11-26).
     stationary_log: safe-driver log arc length over the window < min_log_arc_m (checked only when the
     route is not degenerate)."""
     thr = (thresholds or load_thresholds())["validity"]
@@ -471,10 +477,15 @@ def classify_validity(bin_data, replay, thresholds=None) -> dict:
         "frame0_invalid_pos": bool(bad_pos[0]) if n_frames else None,
         "n_frames": n_frames,
     }
+    max_early = int(thr.get("early_removed_frame_max", {}).get("value", 2))
+    info["ego_retired_frame"] = None
     if route_arc < float(thr["min_route_arc_m"]["value"]):
         return {"valid": False, "reason": "degenerate_route", **info}
-    if first_removed is not None or first_bad is not None:
-        return {"valid": False, "reason": "degenerate_route", **info}
+    first_event = min((f for f in (first_removed, first_bad) if f is not None), default=None)
+    if first_event is not None:
+        if first_event <= max_early:
+            return {"valid": False, "reason": "degenerate_route", **info}
+        info["ego_retired_frame"] = first_event  # route completed early: valid, scored up to this frame
     if log_arc < float(thr["min_log_arc_m"]["value"]):
         return {"valid": False, "reason": "stationary_log", **info}
     return {"valid": True, "reason": None, **info}
@@ -547,8 +558,11 @@ def score_from_data(bin_data: dict, replay: tuple, thresholds: dict | None = Non
     row.update({k: v for k, v in validity.items() if k not in ("valid", "reason")})
     if not validity["valid"]:
         return row
-    a32 = agent_f32[:n_frames].astype(np.float64)
-    i32 = agent_i32[:n_frames]
+    # A late removal (ego retired at the end of its logged route) is not scored from that frame on.
+    n_eval = int(validity.get("ego_retired_frame") or n_frames)
+    row["n_frames_scored"] = n_eval
+    a32 = agent_f32[:n_eval].astype(np.float64)
+    i32 = agent_i32[:n_eval]
     ego = a32[:, EGO]
     pos_ok = np.all(np.isfinite(ego[:, [F32_X, F32_Y]]) & (ego[:, [F32_X, F32_Y]] > INVALID_POSITION + INVALID_POS_MARGIN), axis=1) & (i32[:, EGO, I32_REMOVED] != 1)
     ego_xy = ego[:, [F32_X, F32_Y]]
@@ -563,7 +577,7 @@ def score_from_data(bin_data: dict, replay: tuple, thresholds: dict | None = Non
     row["ego_progress_along_expert_route"] = progress
     row["ego_is_making_progress"] = ego_is_making_progress(progress, thresholds["ego_is_making_progress"]["min_progress_threshold"]["value"])
 
-    offroad = np.asarray(metrics_f32[:n_frames, EGO, M_OFFROAD], dtype=np.float64)
+    offroad = np.asarray(metrics_f32[:n_eval, EGO, M_OFFROAD], dtype=np.float64)
     row["drivable_area_compliance"] = drivable_area_compliance(offroad)
     row["offroad_frames"] = int(np.sum(offroad[:1] > 0)) + int(np.sum(offroad[1:] > 0))
     row["offroad_frame0"] = bool(offroad[0] > 0) if n_frames else None
@@ -585,7 +599,7 @@ def score_from_data(bin_data: dict, replay: tuple, thresholds: dict | None = Non
     row["driving_direction_compliance"] = direction["score"]
     row["driving_direction_min_progress_m"] = round(direction["min_progress_m"], 3)
 
-    collisions, ttc, notes = _collision_metrics(_collision_inputs(agent_f32, agent_i32, n_frames, dt))
+    collisions, ttc, notes = _collision_metrics(_collision_inputs(agent_f32, agent_i32, n_eval, dt))
     row["no_ego_at_fault_collisions"] = collisions
     row["time_to_collision_within_bound"] = ttc
     row["notes"].extend(notes)

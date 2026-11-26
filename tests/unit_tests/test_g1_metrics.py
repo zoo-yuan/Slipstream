@@ -329,3 +329,66 @@ def test_savgol_matches_scipy():
             ours = g.savgol(signal, window, poly, deriv, DT)
             theirs = savgol_filter(signal, min(window, n), poly, deriv=deriv, delta=DT)
             assert np.max(np.abs(ours - theirs)) < 1e-9, (n, window, poly, deriv)
+
+
+# ---- integration rulings (parent, 2026-11-26 23:58): late removal = route completed early, not degenerate ----
+def test_late_removal_is_route_completed_early_not_degenerate(thresholds):
+    # Real case: bag 3016 -- a healthy 40.5 m route, the ego is retired at replay frame 121 because the kernel
+    # retires a replay ego once it reaches the end of its logged route (drive.h:1385-1390). That is
+    # "route completed early", it must stay in the denominator; frames after the retirement are not scored.
+    t_idx = np.arange(200)
+    log_xy = np.stack([t_idx * 0.5, np.zeros(200)], axis=1)          # expert: 0 -> 99.5 m over the window
+    ego_xy = np.stack([np.minimum(t_idx, 120) * 0.82, np.zeros(200)], axis=1)  # ego reaches ~98 m by frame 120, then retired
+    accel = np.zeros(200)
+    accel[150:] = 9.0                                                 # a violation AFTER retirement must be ignored
+    replay = make_replay(ego_xy, np.full(200, 8.2), accel_long=accel, removed_frames=range(121, 200),
+                         invalid_pos_frames=range(121, 200))
+    verdict = g.classify_validity(make_bin(straight_route(), log_xy), replay, thresholds)
+    assert verdict["valid"] is True, verdict
+    assert verdict["reason"] is None
+    assert verdict["ego_retired_frame"] == 121
+    row = g.score_from_data(make_bin(straight_route(), log_xy), replay, thresholds, DT, "late")
+    assert row["valid"] is True and row["n_frames_scored"] == 121
+    assert row["ego_is_comfortable"] == 1.0           # post-retirement spike not scored
+    assert row["ego_progress_along_expert_route"] == pytest.approx(1.0, abs=0.02)
+
+
+@pytest.mark.parametrize("first_removed,valid", [(1, False), (2, False), (3, True)])
+def test_only_removal_within_first_two_frames_is_degenerate(thresholds, first_removed, valid):
+    t_idx = np.arange(60)
+    log_xy = np.stack([t_idx * 1.0, np.zeros(60)], axis=1)
+    ego_xy = np.stack([t_idx * 0.8, np.zeros(60)], axis=1)
+    replay = make_replay(ego_xy, np.full(60, 8.0), removed_frames=range(first_removed, 60))
+    verdict = g.classify_validity(make_bin(straight_route(), log_xy), replay, thresholds)
+    assert verdict["valid"] is valid, verdict
+    if not valid:
+        assert verdict["reason"] == "degenerate_route"
+
+
+def test_collision_inputs_forward_the_active_mask(thresholds, monkeypatch):
+    # The two slices were written against a contract: g1_metrics must hand g1_collision the per-frame
+    # validity mask (others_active) so never-created / removed slots are skipped instead of fed as zeros.
+    seen = {}
+
+    class _Fake:
+        @staticmethod
+        def at_fault_collision(*args, **kwargs):
+            seen["args"], seen["kwargs"] = args, kwargs
+            return {"any_collision": False, "at_fault": False, "events": []}
+
+        @staticmethod
+        def ttc_within_bound(*args, **kwargs):
+            return None
+
+    orig_import = g._import_sibling
+    monkeypatch.setattr(g, "_import_sibling", lambda name: (_Fake, None) if name == "g1_collision" else orig_import(name))
+    t_idx = np.arange(40)
+    log_xy = np.stack([t_idx * 1.0, np.zeros(40)], axis=1)
+    ego_xy = np.stack([t_idx * 0.8, np.zeros(40)], axis=1)
+    replay = make_replay(ego_xy, np.full(40, 8.0))
+    replay[1]["agent_i32"][20:, 1, g.I32_SIM_VALID] = 0   # the background slot disappears from frame 20
+    row = g.score_from_data(make_bin(straight_route(), log_xy), replay, thresholds, DT, "mask")
+    assert "others_active" in seen["kwargs"], seen["kwargs"].keys()
+    mask = np.asarray(seen["kwargs"]["others_active"])
+    assert mask.shape == (40, 1) and mask[:20, 0].all() and not mask[20:, 0].any()
+    assert row["no_ego_at_fault_collisions"] == 1.0

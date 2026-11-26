@@ -29,9 +29,11 @@ bin to <out>/rejected/ so a pool made from the directory cannot pick it up.
 
 Spawn-stat definitions (kernel Log, binding.c my_log / drive.h add_log): every value is divided
 by n = agent-episodes, i.e. summed over the active agents of each completed episode.
-  spawn_failed           agent-episodes whose spawn exhausted all 30 attempts (0..1)
-  spawn_reject_offroad   offroad-rejected spawn attempts per agent-episode
-  spawn_reject_collision collision-rejected spawn attempts per agent-episode
+  spawn_failed           share of logged (active) agents whose spawn_agent returned false at reset:
+                         all 30 attempts (MAX_SPAWN_ATTEMPTS) rejected, or goal generation failed
+                         (spawn_failed_goal marks the latter kind)
+  spawn_reject_offroad   offroad-rejected spawn attempts of the agent's spawn, per logged agent
+  spawn_reject_collision collision-rejected spawn attempts, same basis
 They are emitted only when an episode ends, so the smoke keeps stepping after the 50 requested
 steps until the first episode's log arrives (cap: scenario_length + 2).
 
@@ -590,10 +592,13 @@ def build_all(args):
             "speed_limit_coverage": "drive lanes with speed_limit > 0 / drive lanes",
             "preload": "binding.map_cache_preload with the training obs knobs; the kernel build-time gate "
                        "(MAX_ENTITIES_PER_CELL 64)",
-            "spawn_stats": "kernel Log divided by n = agent-episodes of the completed episodes: spawn_failed "
-                           "= share of agent-episodes whose spawn exhausted 30 attempts; spawn_reject_offroad / "
-                           "spawn_reject_collision = rejected spawn attempts of that kind per agent-episode. "
-                           "first_episode = the episode started by the smoke's reset",
+            "spawn_stats": "kernel episode log summed over the env's active agents at log time, divided by n = that "
+                           "active-agent count (num_agents agents requested; the rest is not accounted for here): "
+                           "spawn_failed = share of logged agents whose spawn returned false at reset (30 attempts "
+                           "rejected, or goal generation failed -- see spawn_failed_goal); spawn_reject_offroad / "
+                           "spawn_reject_collision = rejected spawn attempts of that kind per logged agent. "
+                           "first_episode = the FIRST log emission of the smoke's rollout (64 agents, random actions), "
+                           "a snapshot that is not comparable with a training aggregate",
             "reference_spawn_reject_offroad": 0.475,
             "reference_note": "existing Linyi bin (g1/bins) at mixed-pool training epoch 2, a training aggregate "
                              "over 16 envs x 256 agents -- same kernel metric, not the same protocol as this smoke",
@@ -630,6 +635,9 @@ def build_all(args):
                     raise SystemExit(
                         f"{out_path} exists but was built for other bags; refusing to overwrite or reuse")
                 entry["status"] = "reused"
+                entry.update(bin_bytes=prior["bin_bytes"], build_seconds=prior["build_seconds"],
+                             origin_utm50n_xy=prior["origin_utm50n_xy"],
+                             lanes_no_exit=prior["lanes_no_exit"])  # the manifest must carry them too
             else:
                 log(f"[build] {entry['name']}: {entry['n_bags']} bags, AOI side "
                     f"{entry['aoi']['side_m'][0]:.0f}x{entry['aoi']['side_m'][1]:.0f} m, "

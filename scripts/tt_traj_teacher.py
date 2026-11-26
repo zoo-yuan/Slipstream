@@ -189,7 +189,9 @@ class TrajTeacher(nn.Module):
         self.register_buffer("fut_mean", torch.zeros(2 * self.horizon))
         self.register_buffer("fut_std", torch.ones(2 * self.horizon))
         self.time_dim = int(time_dim)
-        self.frequencies = 2.0 ** torch.arange(self.time_dim, dtype=torch.float32)  # 1 .. 2^(time_dim-1)
+        # 1 .. 2^(time_dim-1); a buffer so it follows .to(device), not persisted (config rebuilds it)
+        self.register_buffer("frequencies", 2.0 ** torch.arange(self.time_dim, dtype=torch.float32),
+                             persistent=False)
         self.encoder = nn.Sequential(
             nn.Linear(self.obs_dim, encoder_hidden), nn.LayerNorm(encoder_hidden), nn.GELU(),
             nn.Linear(encoder_hidden, cond_dim), nn.LayerNorm(cond_dim), nn.GELU())
@@ -352,11 +354,11 @@ def source_record(dataset):
 
 def resolve_split(args, datasets):
     """Train/val frame masks + the episode ids of each side (episodes never straddle)."""
-    frames = stack_frames([episode for dataset in datasets for episode in dataset["episodes"]])
+    val_datasets = load_datasets(args.val_data) if args.val_data else []
+    frames = stack_frames([episode for dataset in datasets + val_datasets for episode in dataset["episodes"]])
     all_ids = [episode_id for dataset in datasets for episode_id in dataset["episode_ids"]]
     if args.val_data:
-        val_ids = [episode_id for dataset in load_datasets(args.val_data)
-                   for episode_id in dataset["episode_ids"]]
+        val_ids = [episode_id for dataset in val_datasets for episode_id in dataset["episode_ids"]]
         val_set = set(val_ids)
         train_ids = [episode_id for episode_id in all_ids if episode_id not in val_set]
         split_kind = "explicit --val-data directories"

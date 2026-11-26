@@ -265,8 +265,17 @@ ARMS: dict[str, dict[str, float | str]] = {
                 "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
                 "env.speed_limit_random_prob": 0.0,
                 "env.map_dir": "artifacts/realmaps/bins_n3l1", "env.num_maps": 4},
+    # RM_n3l1_ft = RM_n3l1 + 「从 E3@4× 初始化」（其余逐字相同；tests 断言两者只差 @load_model_path）。
+    # 问的是：CARLA 技能能否正迁移到真实地图（快路线）vs 从头训（RM_n3l1）。@load_model_path 指向
+    # 「仅权重 + config.yaml」的初始化目录（**不放 trainer_state.pt**：pufferl 见到它就恢复 E3 的
+    # 优化器/步数/LR 进度，那是「续训 E3」不是「微调」）。
+    "RM_n3l1_ft": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
+                   "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+                   "env.speed_limit_random_prob": 0.0,
+                   "env.map_dir": "artifacts/realmaps/bins_n3l1", "env.num_maps": 4,
+                   "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
 }
-ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy"}
+ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy", "RM_n3l1_ft": "dodgerblue"}
 
 # progress 未覆盖臂沿用的 config 默认 v1 区间（puffer_drive.yaml 现值，逐字喂 env）。
 PROGRESS_LO_DEFAULT = 2.5e-3
@@ -525,6 +534,22 @@ def read_epoch_rows(csv_path: Path) -> list[dict]:
 # ------------------------------------------------------------------ worker ---
 
 
+def apply_finetune_init(cfg: dict, arm_overrides: dict, run_dir) -> None:
+    """微调臂接线（2026-11-26 夜）：臂字典里的 "@load_model_path" 是 pufferl 的**顶层**键
+    （pufferl.train 读 args["load_model_path"]），不走 run_worker 的 "<section>.<key>" 路由；
+    此处弹出并落到 cfg 顶层。pufferl 的自动续训在 load_model_path 存在时失效
+    （pufferlib/pufferl.py:1959），所以崩溃重试时若本臂自己的 trainer_state.pt 已在，显式
+    交给 train.resume_state_path（显式续训优先于 load_model_path 的优化器恢复）。
+    从头臂（无 @ 键）完全不受影响。"""
+    init_ckpt = arm_overrides.pop("@load_model_path", None)
+    if not init_ckpt:
+        return
+    cfg["load_model_path"] = init_ckpt
+    own_state = Path(run_dir) / "trainer_state.pt"
+    if own_state.exists():
+        cfg["train"]["resume_state_path"] = str(own_state)
+
+
 def run_worker(args) -> None:
     """One training run in this process. Invoked by the orchestrator as a subprocess
     with the absolute venv python path (PYTHONPATH=repo root).
@@ -588,6 +613,7 @@ def run_worker(args) -> None:
     # lo <= hi），覆盖键（reward_offroad / progress lo/hi）逐字喂 env。
     cfg["env"]["reward_progress_lo"] = arm_overrides.get("reward_progress_lo", PROGRESS_LO_DEFAULT)
     cfg["env"]["reward_progress_hi"] = arm_overrides.get("reward_progress_hi", PROGRESS_HI_DEFAULT)
+    apply_finetune_init(cfg, arm_overrides, run_dir)
     for key, value in arm_overrides.items():
         # 泛化路由：<section>.<key> → cfg[section][key]（train./policy./vec.…），裸键 → cfg["env"]
         if "." in key:
@@ -617,6 +643,8 @@ def run_worker(args) -> None:
         "hazard_cones_enable": cfg["env"]["hazard_cones_enable"],
         "hazard_walkers_enable": cfg["env"]["hazard_walkers_enable"],
         "arm_env_overrides": arm_overrides,
+        "init_ckpt": cfg.get("load_model_path"),
+        "resume_state_path": cfg["train"].get("resume_state_path"),
         "reward_progress_lo": cfg["env"]["reward_progress_lo"],
         "reward_progress_hi": cfg["env"]["reward_progress_hi"],
         "reward_offroad": cfg["env"]["reward_offroad"],

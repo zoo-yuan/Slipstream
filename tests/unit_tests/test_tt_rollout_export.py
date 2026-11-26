@@ -168,8 +168,10 @@ def test_run_cli_device_and_scenario_offset_default_add_nothing(tmp_path):
         items = _run_overrides([*common, "--out", str(tmp_path / "o"), *extra])
         assert not [item for item in items if item.startswith(added)]
     # the rest of the command is untouched
-    assert {"train.seed": "7", "vec.seed": "7", "env.dt": "0.3", "eval.num_scenarios": "256",
-            "eval.action_selection": "mean"} <= dict(item.split("=", 1) for item in items)
+    expected = {"train.seed": "7", "vec.seed": "7", "env.dt": "0.3", "eval.num_scenarios": "256",
+                "eval.action_selection": "mean"}
+    parsed = dict(item.split("=", 1) for item in items)
+    assert {key: parsed[key] for key in expected} == expected
 
 
 def test_run_cli_device_cpu_pins_cpu_and_no_compile(tmp_path):
@@ -194,14 +196,18 @@ def test_run_cli_scenario_offset_is_passed_through(tmp_path):
     ckpt = tmp_path / "models" / "model.pt"
     ckpt.parent.mkdir()
     ckpt.write_bytes(b"never loaded")
-    # 3 shards x 256 scenarios: window i is [i*256, (i+1)*256), one seed on the command line
+    # 3 shards x 256 scenarios: window i is [i*256, (i+1)*256), one seed on the command line.
+    # Shard 0 has K = 0, which is not passed; shards 1, 2 carry eval.scenario_offset = i*256.
     for shard in range(3):
         items = _run_overrides(["--ckpt", str(ckpt), "--map-dir", "/maps/dir", "--num-scenarios", "256",
                                 "--scenario-length", "300", "--seed", "7", "--out", str(tmp_path / f"o{shard}"),
                                 "--scenario-offset", str(shard * 256)])
-        assert f"eval.scenario_offset={shard * 256}" in items
-        assert len([item for item in items if item.startswith("eval.scenario_offset=")]) == 1
+        offsets = [item for item in items if item.startswith("eval.scenario_offset=")]
+        assert offsets == ([] if shard == 0 else [f"eval.scenario_offset={shard * 256}"])
         assert "train.seed=7" in items  # the CLI seed; pufferl derives its own shard seed
+    # ... = (CLI seed + K) mod 2**31, the value pufferl runs with and run() records as effective_seed
+    assert [ttx.shard_seed(7, shard * 256) for shard in range(3)] == [7, 263, 519]
+    assert ttx.shard_seed(2**31 - 1, 1) == 0
 
 
 @pytest.mark.parametrize("argv", [

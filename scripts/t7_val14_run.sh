@@ -25,6 +25,7 @@ case "$CKPT" in /*) ;; *) CKPT=$R/$CKPT ;; esac
 printf '%s\n' "
 set -u
 R=$R; V=$V; BASE=$BASE; CKPT=$CKPT; LABEL=$LABEL; N=$N; TOKENS=$TOKENS
+export BASE LABEL CKPT N TOKENS R   # 内层 bash -c 需要（2026-11-26 23:45 首发失败：未 export → 路径展开成 /table.txt）
 [ -f \"\$CKPT\" ] || { echo \"no ckpt on lab42: \$CKPT\" >&2; exit 2; }
 [ -e \"\$BASE/\$LABEL\" ] && { echo \"OUT exists: \$BASE/\$LABEL (use a new label)\" >&2; exit 3; }
 mkdir -p \"\$BASE\"

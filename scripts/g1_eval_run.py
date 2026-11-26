@@ -44,7 +44,7 @@ ACCEL_LONG_LIMIT = (-5.0, 2.5)
 
 
 def normalize_heading(delta: float) -> float:
-"""Wrap a heading difference to (-pi, pi] (drive.h:525-533 normalize_heading)."""
+    """Wrap a heading difference to (-pi, pi] (drive.h:525-533 normalize_heading)."""
     delta = float(delta)
     if not abs(delta) < 2.0 * np.pi:
         delta = float(np.fmod(delta, 2.0 * np.pi))

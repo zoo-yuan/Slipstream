@@ -469,7 +469,7 @@ def _json_default(obj):
         return float(obj)
     if isinstance(obj, np.ndarray):
         return obj.tolist()
-    raise TypeError(f"{type(obj).__name__} is not JSON serializable") {}
+    raise TypeError(f"{type(obj).__name__} is not JSON serializable")
 
 
 def main():

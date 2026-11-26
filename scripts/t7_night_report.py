@@ -107,7 +107,7 @@ def main():
                  "A1": str(C / "eval-{face}-RM_n3l1" / "RM_n3l1" / "carla_fast" / "{face}_n200" / "evaluation_summary.json"),
                  "L1": str(ROOT / "artifacts/t7-local/RM_n3l1_ft/eval-{face}-RM_n3l1_ft/RM_n3l1_ft/carla_fast/{face}_n200/evaluation_summary.json"),
                  "L2": str(ROOT / "artifacts/t7-local/RM_full-v2/eval-{face}-RM_full/RM_full/carla_fast/{face}_n200/evaluation_summary.json"),
-                 "L3": str(ROOT / "artifacts/t7-local/RM_full_ft/eval-{face}-RM_full_ft/RM_full_ft/carla_fast/{face}_n200/evaluation_summary.json")}
+                 "L3": str(ROOT / "artifacts/t7-local/RM_mix_ft/eval-{face}-RM_mix_ft/RM_mix_ft/carla_fast/{face}_n200/evaluation_summary.json")}
     keys = ["episode_return", "offroad_rate", "lane_center_rate", "num_goals_reached", "avg_speed_per_agent", "collision_rate"]
 
     insim_rows = []
@@ -125,7 +125,7 @@ def main():
     val14_rows = [val14_row("E3"), val14_row("CH16x"), val14_row("E5"), val14_row("A1"), val14_row("L1"), val14_row("L2"), val14_row("L3")]
     g1_rows = [g1_row("E3"), g1_row("L1"), g1_row("A1"), g1_row("CH16x"), g1_row("L2"), g1_row("L3")]
 
-    e3v, a1v, l1v, l2v, e5v, ch16v = (J(C / f"val14_{x}.json") for x in ("E3", "A1", "L1", "L2", "E5", "CH16x"))
+    e3v, a1v, l1v, l2v, e5v, ch16v, l3v = (J(C / f"val14_{x}.json") for x in ("E3", "A1", "L1", "L2", "E5", "CH16x", "L3"))
 
     def v(d, c):
         return "待补" if d is None else f((d.get("table", {}).get(c) or {}).get("value"), 4)
@@ -180,7 +180,7 @@ th,td{border:1px solid #1f2a36;padding:4px 8px;text-align:right}th{background:#1
 <h2>0 · 一屏结论</h2>
 <div class="box">
 <b>① G1「E3 在临沂保守瘫痪 = OOD」裁决撤销。</b>七个评测管线缺陷（ego 初速没种入 / 被追尾后锁死 / 退化路线 / dt=0.0667 / 进度指标 / 读错账本 / 车辆类型写成 UNKNOWN），
-修复 + 独立验证（重跑 10/10 零差异）后，E3 在 7 个有效袋上沿专家路线进度 <b>{g1_rows[0][4]}</b>、舒适 <b>{g1_rows[0][6]}</b>（沿线袋数 {g1_rows[0][3].split("，")[0]}）、无有责碰撞、零路外帧。v1–v7 全部 G1 读数作废。</div>
+修复 + 独立验证（重跑 10/10 零差异）后，E3 在 7 个有效袋上沿专家路线进度 <b>{g1_rows[0][4]}</b>、舒适 <b>{g1_rows[0][7]}</b>（沿线袋数 {g1_rows[0][3].split("，")[0]}）、无有责碰撞、零路外帧。v1–v7 全部 G1 读数作废。</div>
 <div class="box">
 <b>② TerraZero 协议在真实地图上「训得动」，但三个真实地图臂在 val14 上集体崩。</b>A1（零演示、真实地图程序化训练、E3 同配方同预算）训练曲线与 E3 按 epoch 重合；
 L2（12 图全池）训练得更健康（同步数 return −0.04 vs A1 −0.58）。in-sim 真实地图 return：A1 {ins["A1"][2]}、L2 {ins["L2"][2]}（E3 {ins["E3"][2]}）。
@@ -188,15 +188,18 @@ L2（12 图全池）训练得更健康（同步数 return −0.04 vs A1 −0.58�
 → <b>系统性错位，不是训练不足</b>。两条待验证线索（ADR-0013）：交互密度（整城 bin 上对手太稀，没学会让行/协商）与整城 bin 可行驶区保真（代理审计不确定）。
 E-series 剂量臂 E5 {v(e5v,'score')}、16× 内部 return 冠军 {v(ch16v,'score')} 也都低于 E3：E3 仍是本仓 val14 最高读数。</div>
 <div class="box">
-<b>③ E3 微调（L1，仅 138M 步）</b>in-sim 追平 A1（{ins["L1"][2]} vs {ins["A1"][2]}），G1 v9 进度 {g1_rows[1][4]} / 舒适 {g1_rows[1][6]}（沿线 {g1_rows[1][3].split("，")[0]}），
-val14 <b>{v(l1v,'score')}</b>；代价是对 CARLA 的遗忘（clean {carla_rows[2][2]}，A1 {carla_rows[1][2]}，E3 {carla_rows[0][2]}）。</div>
+<b>③ 带排练的微调（L3：E3 初始化，CARLA 8 城 + nuPlan 4 城，360M 步）是今晚唯一「既适配真实地图、又不丢外部尺子」的路线。</b>
+val14 <b>{v(l3v,'score')}</b>（E3 {v(e3v,'score')} 的 85%；纯真实地图臂只有 0.17–0.31）：有责碰撞 {v(l3v,'no_ego_at_fault_collisions')} / 可行驶区 {v(l3v,'drivable_area_compliance')} / TTC {v(l3v,'time_to_collision_within_bound')} <b>均优于 E3</b>，
+舒适 {v(l3v,'ego_is_comfortable')} 持平；代价是行进 {v(l3v,'ego_is_making_progress')}（E3 {v(e3v,'ego_is_making_progress')}：81/255 不在推进，更安全但更慢）。
+CARLA 保持 96–98%（clean {carla_rows[4][2]} vs E3 {carla_rows[0][2]}）；in-sim 真实地图 {ins["L3"][2]}（E3 {ins["E3"][2]}）；G1 v9 进度 {g1_rows[5][4]}、沿线 {g1_rows[5][3].split("，")[0]}、舒适 {g1_rows[5][7]}。<br>
+对照：纯真实地图微调（L1，138M）in-sim 追平 A1（{ins["L1"][2]} vs {ins["A1"][2]}），G1 进度 {g1_rows[1][4]}，但 val14 <b>{v(l1v,'score')}</b>、CARLA {carla_rows[2][2]}——灾难性遗忘。</div>
 <div class="box note">
 <b>④ 结构（TerraTransfer++ Phase 2）</b>：rollout 导出 → flow-matching 轨迹教师 → 开环评估的骨架已就绪并有测试；
 16k 训练帧上的首个轨迹教师<b>未证明有效</b>（验证 CFM MSE 0.49→1.06 过拟合，ADE 全面劣于匀速基线）。20× 数据复验结果见 §4。</div>
 <div class="box warn">
 <b>⑤ owner 决策项</b>：lab42 GPU 驱动降级（22:46 起 nvidia-smi Unknown Error，23:30 起两张卡新进程建不了 CUDA 上下文；已有上下文存活）→ 需重载驱动/重启；
 push origin（本地领先 {ahead} 提交，未推；发布权在 owner）；IL-BC / 124 袋计划的前提（「策略在临沂瘫痪」）已撤销，需重新定位；
-self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129/255 不在推进）是否升为主轴。</div>
+self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129/255 不在推进）与整城 bin 保真是否升为主轴；<b>排练微调路线（L3）是否作为「真实地图适配 + 外部尺子保持」的基线继续调进度</b>。</div>
 
 <h2>0b · 三把尺子一屏对照（E3 / A1 / L1 / L2 / L3）</h2>
 {cross}
@@ -222,7 +225,8 @@ self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129
 {table(["模型", "n"] + VAL14_COLS, val14_rows)}
 <div class="box">A1 的失败画像（255 场景）：{html.escape(json.dumps(per_a1, ensure_ascii=False)) if per_a1 else '待补'}。<br>
 L2 的失败画像（255 场景，指标=0 的场景数）：{html.escape(json.dumps((J(C / "val14_L2_failure_profile.json") or {}).get("zero_counts_L2"), ensure_ascii=False))}；不出错的 {((J(C / "val14_L2_failure_profile.json") or {}).get("clean_scenarios_L2") or {}).get("n", "?")} 个场景进度均值 {((J(C / "val14_L2_failure_profile.json") or {}).get("clean_scenarios_L2") or {}).get("mean_progress", "?")}。<br>
-读法：对 nuPlan 反应式车流「不让 / 不敢走」+ 可行驶区大面积违规——self-play 训练里的对手是它自己，且整城 bin 的路内几何与 nuPlan 可行驶区可能不一致。</div>
+L3 的失败画像（指标=0 的场景数）：{html.escape(json.dumps((J(C / "val14_L3_failure_profile.json") or {}).get("zero_counts_L3"), ensure_ascii=False))}（E3：碰撞 16 / 可行驶区 36 / 舒适 57 / 行进 21）。<br>
+读法：纯真实地图臂对 nuPlan 反应式车流「不让 / 不敢走」+ 可行驶区大面积违规——self-play 训练里的对手是它自己，且整城 bin 的路内几何与 nuPlan 可行驶区可能不一致；排练臂把安全项拉回甚至超过 E3，但进度变保守。</div>
 
 <h2>3 · 训练臂一览</h2>
 {table(["臂", "初始化", "地图池", "面", "步数", "机器"], [
@@ -230,7 +234,8 @@ L2 的失败画像（255 场景，指标=0 的场景数）：{html.escape(json.d
     ["A1 RM_n3l1", "—", "vegas+sg+pitt+临沂-1（无限速随机化）", "16x256", "972,554,240", "lab42 4090"],
     ["L1 RM_n3l1_ft", "E3", "同 A1", "8x96", "137,625,600", "本机 3060（lab42 GPU 降级后转移）"],
     ["L2 RM_full", "—", "12 图全池（4 城 + 临沂 8 簇，带 zone，限速随机化恢复）", "12x80", "636,764,160", "本机 3060"],
-    ["L3 RM_mix_ft", "E3", "CARLA 8 城 + nuPlan 4 城（排练；带 zone，限速随机化保持）", "12x80", "至 ~05:55（预算 8758s）", "本机 3060"],
+    ["（纯真实地图微调对照）= L1", "E3", "vegas+sg+pitt+临沂-1", "8x96", "137,625,600", "本机 3060"],
+    ["L3 RM_mix_ft", "E3", "CARLA 8 城 + nuPlan 4 城（排练；带 zone，限速随机化保持）", "12x80", "359,915,520", "本机 3060"],
 ])}
 
 <h2>4 · 结构：TerraTransfer++ Phase 2（学会规划）</h2>
@@ -253,7 +258,7 @@ TT-2a 并行导出 ~20× rollout（教师 = A1，768 场景）。</div>
 <li><b>未做</b>：画廊页的浏览器渲染门（本机与 lab42 的 Python 环境均无 playwright 浏览器）；页面由既有 pufferl 渲染器产出，仅过链接门。</li>
 <li><b>不确定</b>：val14 可行驶区 vs 内核 offroad 的代理审计（两方向都不一致，该标志不是判别量）——「bin 保真」只是假说。</li>
 <li><b>未回答</b>：TT-2b（A1 真实地图回放触发 TT-1a 三道完整性守卫；无 ADE）。</li>
-<li><b>口径提醒</b>：in-sim 面与 G1 的样本量（n200 / 7 袋）；L3 读数若为「待补」= 06:20 训练结束后尚未评测完。</li>
+<li><b>口径提醒</b>：in-sim 面与 G1 的样本量（n200 / 7 袋）；E5 的 in-sim / G1 未测（只补了 val14）。</li>
 </ul>
 
 <h2>6 · 时间线（lab42 时）</h2>
@@ -262,7 +267,8 @@ TT-2a 并行导出 ~20× rollout（教师 = A1，768 场景）。</div>
 <li>22:46 GPU 驱动降级 · 23:28–00:28 他人进程吃光内存 · 00:28 OOM</li>
 <li>23:45–01:07 A1 val14（8→3 分片 + 补跑）→ 0.3051</li>
 <li>23:56–00:06 G1 v8 重测 E3（闸门 10/10）· 00:29 独立验证重跑 · 00:40 发现类型缺陷 → v9 场景</li>
-<li>00:24 L1 完 · 00:29 L2 点火（~03:50 完）· 01:08 L1 val14 · E5 val14 排队</li>
+<li>00:24 L1 完 · 00:29 L2 点火 · 01:08 L1 val14 · 02:05 E5 val14 · 02:28 16× val14 · 02:35 16× G1</li>
+<li>03:24 L2 完（637M）→ 自动链 in-sim / val14 0.2030 / G1 v9 · 03:29 L3（排练微调）点火 · 05:13 L3 完 → 自动链 → 05:35 全部读数到齐</li>
 </ul>
 <p class="muted">详细作战板：<code>.scratch/night-2026-11-26-board.md</code>；交接页：<code>.scratch/handoff/2026-11-27-night-platform-structure.md</code>。</p>
 </body></html>"""]

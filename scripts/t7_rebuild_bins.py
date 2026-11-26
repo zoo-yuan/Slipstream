@@ -187,6 +187,7 @@ def _collapse_cell_runs(road, cells, hot_cell):
         keep = [k for k in range(len(x)) if k not in gone]
         for key in ("x", "y", "z", "headings"):
             road[key] = tuple(road[key][k] for k in keep)
+        road["S"] = len(keep)  # write_bin sizes x/y/z/headings from S
     return len(drop), deviation
 
 
@@ -232,7 +233,7 @@ def thin_cells_to_cap(data, cap=MAX_ENTITIES_PER_CELL):
             counts.update({int(k): int(v) for k, v in zip(idx, n)})
         return frame, cells, counts
 
-    _, _, counts = count(set())
+    _, cells, counts = count(set())
     stats = {
         "grid_entities_before": int(sum(counts.values())),
         "max_cell_load_before": max(counts.values(), default=0),
@@ -311,7 +312,7 @@ def zone_density(roads):
     return {
         "num_zones": len(per_zone),
         "lanes_zoned": f"{zoned}/{len(lanes)}",
-        "lanes_per_zone_mean": round(zoned / len(sizes), 3) if sizes else 0.0,
+        "lanes_per_zone_mean": zoned / len(sizes) if sizes else 0.0,
         "lanes_per_zone_median": q(sizes, 0.5),
         "lanes_per_zone_max": sizes[-1] if sizes else 0,
         "bbox_diag_m_median": round(q(diag, 0.5), 1),

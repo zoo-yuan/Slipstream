@@ -141,6 +141,8 @@ def test_thin_cells_to_cap_69_entity_cell():
     assert rebuild.kernel_cell_load(data["roads"]) == {0: 1, 1: 64, 2: 1}
     assert len(data["roads"]) == n_roads and sum(r["type"] == LANE for r in data["roads"]) == n_lanes
     assert _lane_signature(data["roads"]) == lanes_before
+    # write_bin sizes x/y/z/headings from S: a thinned edge must carry its new vertex count
+    assert all(r["S"] == len(r["x"]) for r in data["roads"])
     assert stats["over_cap_cells_before"] == [{"cell": 1, "entities": 69}]
     assert stats["max_cell_load_after"] == 64
     assert stats["edges_vertex_thinned"] == 5  # 69 - 64: exactly five two-segment edges lose one vertex

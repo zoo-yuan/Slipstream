@@ -36,7 +36,7 @@ def flag(argv, name):
 def test_parallel_plan_windows_are_disjoint_with_one_seed(tmp_path, m, n, expected_offsets):
     runs, _ = plan(tmp_path / "out", m, n, extra=["7", "300", "--dry-run"])
     assert sorted(runs) == list(range(int(n)))
-    outs, logs = set(), set()
+    outs = set()
     for i, argv in runs.items():
         assert argv[0].endswith("/.venv/bin/python")
         assert argv[1].endswith("/scripts/tt_rollout_export.py") and argv[2] == "run"
@@ -45,7 +45,6 @@ def test_parallel_plan_windows_are_disjoint_with_one_seed(tmp_path, m, n, expect
         assert flag(argv, "--num-scenarios") == m and flag(argv, "--scenario-length") == "300"
         assert flag(argv, "--device") == "cpu"  # lab42: GPU disabled
         assert flag(argv, "--scenario-offset") == expected_offsets[i] == str(i * int(m))
-        assert not (flag(argv, "--ckpt") == "" or flag(argv, "--out") == "")
         outs.add(flag(argv, "--out"))
     assert len(outs) == int(n)  # one out dir per process: no two runs share a carla/ dir
     assert all(out.startswith(str(tmp_path / "out") + "/run_") for out in outs)

@@ -84,10 +84,15 @@ def val14_row(label):
 def g1_row(label):
     d = J(C / f"g1_v9_{label}.json")
     if d is None:
-        return [label] + ["待补"] * (len(G1_COLS) + 2)
+        return [label] + ["待补"] * (len(G1_COLS) + 3)
     a = d["aggregate"]
     t = a["table"]
-    return ([label, f"{a['n_valid']}/{a['n_total']}", str(a.get("invalid_reasons"))]
+    # 投影式进度会被「驶离路线」的袋抬高（E3 3002 偏 31m 仍 0.91；16× 四袋偏 20–40m 仍 ≈1.0）→ 同时报「沿线袋数」
+    valid_rows = [r for r in d["rows"].values() if r.get("valid")]
+    on_route = sum(1 for r in valid_rows if (r.get("max_ego_route_offset_m") or 0.0) <= 5.0)
+    on_route_prog = [r["ego_progress_along_expert_route"] for r in valid_rows if (r.get("max_ego_route_offset_m") or 0.0) <= 5.0 and r.get("ego_progress_along_expert_route") is not None]
+    on_route_txt = f"{on_route}/{len(valid_rows)}，进度均值 {sum(on_route_prog)/len(on_route_prog):.3f}" if on_route_prog else f"{on_route}/{len(valid_rows)}"
+    return ([label, f"{a['n_valid']}/{a['n_total']}", str(a.get("invalid_reasons")), on_route_txt]
             + [(("待补" if t[c]["mean"] is None else format(t[c]["mean"], ".3f")) + "(" + str(t[c]["n_nonnull"]) + ")") for c in G1_COLS])
 
 
@@ -117,7 +122,7 @@ def main():
         carla_rows.append([tag, name] + [f(m(r[face], k)) for face in ("clean", "mix") for k in ("episode_return", "offroad_rate", "num_goals_reached", "avg_speed_per_agent")])
 
     val14_rows = [val14_row("E3"), val14_row("CH16x"), val14_row("E5"), val14_row("A1"), val14_row("L1"), val14_row("L2"), val14_row("L3")]
-    g1_rows = [g1_row("E3"), g1_row("A1"), g1_row("L1"), g1_row("L2"), g1_row("L3")]
+    g1_rows = [g1_row("E3"), g1_row("L1"), g1_row("A1"), g1_row("CH16x"), g1_row("L2"), g1_row("L3")]
 
     e3v, a1v, l1v = (J(C / f"val14_{x}.json") for x in ("E3", "A1", "L1"))
 
@@ -159,13 +164,13 @@ th,td{border:1px solid #1f2a36;padding:4px 8px;text-align:right}th{background:#1
 <h2>0 · 一屏结论</h2>
 <div class="box">
 <b>① G1「E3 在临沂保守瘫痪 = OOD」裁决撤销。</b>七个评测管线缺陷（ego 初速没种入 / 被追尾后锁死 / 退化路线 / dt=0.0667 / 进度指标 / 读错账本 / 车辆类型写成 UNKNOWN），
-修复 + 独立验证（重跑 10/10 零差异）后，E3 在 7 个有效袋上沿专家路线进度 <b>{g1_rows[0][3]}</b>、舒适 <b>{g1_rows[0][5]}</b>、无有责碰撞、零路外帧。v1–v7 全部 G1 读数作废。</div>
+修复 + 独立验证（重跑 10/10 零差异）后，E3 在 7 个有效袋上沿专家路线进度 <b>{g1_rows[0][4]}</b>、舒适 <b>{g1_rows[0][6]}</b>（沿线袋数 {g1_rows[0][3].split("，")[0]}）、无有责碰撞、零路外帧。v1–v7 全部 G1 读数作废。</div>
 <div class="box">
 <b>② TerraZero 协议在真实地图上「训得动」，但不等于更强的 planner。</b>A1（零演示、真实地图程序化训练、E3 同配方同预算）训练曲线与 E3 按 epoch 重合；
 in-sim 真实地图 return {insim_rows[2][2]}（E3 {insim_rows[1][2]}）。然而在带外部对手的尺子上 A1 明显更差：
-val14 官方口径 <b>{v(a1v,'score')}</b>（E3 {v(e3v,'score')}）；G1 v9 进度 {g1_rows[1][3]}（E3 {g1_rows[0][3]}）。</div>
+val14 官方口径 <b>{v(a1v,'score')}</b>（E3 {v(e3v,'score')}）；G1 v9 进度 {g1_rows[2][4]}（E3 {g1_rows[0][4]}；沿线袋数 E3 {g1_rows[0][3].split("，")[0]} vs A1 {g1_rows[2][3].split("，")[0]}）。</div>
 <div class="box">
-<b>③ E3 微调（L1，仅 138M 步）</b>in-sim 追平 A1（{insim_rows[3][2]}），G1 v9 进度 {g1_rows[2][3]} / 舒适 {g1_rows[2][5]}，
+<b>③ E3 微调（L1，仅 138M 步）</b>in-sim 追平 A1（{insim_rows[3][2]}），G1 v9 进度 {g1_rows[1][4]} / 舒适 {g1_rows[1][6]}，
 val14 <b>{v(l1v,'score')}</b>；代价是对 CARLA 的遗忘（clean {carla_rows[2][2]}，A1 {carla_rows[1][2]}，E3 {carla_rows[0][2]}）。</div>
 <div class="box note">
 <b>④ 结构（TerraTransfer++ Phase 2）</b>：rollout 导出 → flow-matching 轨迹教师 → 开环评估的骨架已就绪并有测试；
@@ -186,7 +191,8 @@ self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129
 首步位移比 / 沿路线进度 / 碰撞重叠 7/7 与公开表相等；另 5 项指标未独立重算。<br>
 口径注脚：TTC 无法从 replay 契约精确移植（恒 None）→ <b>G1 不出综合分</b>；7 个有效袋里 1 袋（3002）ego 中途驶离路线 31m 而投影进度仍高（投影式进度固有局限）；
 策略在非原生 dt=0.1 下运行（训练 0.3；CARLA 门禁历来 0.0667）；样本 ≤7 袋，只报逐袋与分母。</div>
-{table(["模型", "有效/总", "无效类"] + G1_COLS, g1_rows)}
+{table(["模型", "有效/总", "无效类", "沿线袋数(偏移≤5m)"] + G1_COLS, g1_rows)}
+<div class="box warn"><b>读法警告</b>：沿专家路线进度是「位置投影到专家路线」的弧长比——ego 驶离路线开到别处时它仍可能接近 1（E3 的 3002 袋偏 31.85 m 得 1.0；16× 有 4 袋偏 20–40 m 得 ≈1.0）。所以进度必须与「沿线袋数」一起读：E3 5/7、L1 5/7、A1 3/7、16× 3/7（偏 >5 m 的袋不算沿线；E3 的 3158 袋偏 9.6 m、L1 的 3016 袋偏 27 m）。</div>
 
 <h2>2 · 平台：真实地图上的零演示训练</h2>
 <h3>2.1 in-sim 真实地图（本机 3060，gigaflow，carla_fast 面 n200，E3 门禁同式，只换 map_dir=n3l1）</h3>

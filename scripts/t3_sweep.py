@@ -245,8 +245,29 @@ ARMS: dict[str, dict[str, float | str]] = {
     # 「锚定熵效应」的贡献；S2 判读的必备对照（与既有 S_ent6_off23 同 ent 剂量，不同轮次基线）。
     "S4_ent06_noanchor": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.06, "goal_speed_mode": "lane_limit",
                             "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0},
+    # Wave RM（2026-11-26 夜，owner「平台+结构」战役）：TerraZero 协议回归——在真实地图上零演示
+    # 程序化训练（gigaflow：bin 只贡献地图，agents 全程序化重生成）。动机：E3 只在 CARLA 8 城训练
+    # （FAQ Q1），val14 / 临沂读数均为跨地图域零样本；TerraZero 本就是在 nuPlan 地图上训。
+    # 配方逐字 = E3（progress v1 x2 / lane_limit / ent0.05 / offroad 2/3），同 seed 42，从头训；
+    # **唯一变量 = 地图池**（map_dir + num_maps）。地图池目录只放 .bin（symlink 即可，按名排序）。
+    #   RM_n4l1 = nuPlan 4 城整城 bin（val14/bins 自建）+ 临沂 10 袋簇 AOI bin（g1/bins）；
+    #   RM_n4   = 仅 nuPlan 4 城（对照：临沂地图几何的增量）。
+    # 已知口径（read_bin 实测 11-26）：vegas 4583/pitt 962/临沂 1294 车道全带限速；boston 仅 227/3019、
+    # sg-one-north 0/2736 带限速 → lane_limit 任务在缺限速车道走内核回退值（与 val14 评测同口径）。
+    # ⚠ 配方偏差（数据所迫，非选择）：真实地图 bin 一律 has_zone_section=False，而 E3 配方
+    # speed_limit_random_prob=1.0 在无 zone 地图上 init 即被内核拒（drive.h:3873）→ RM 臂显式
+    # 置 0。与 E3 比较时须记住：RM 多了「无逐 episode 限速随机化」这一混杂；补 zone 版 bin 落地后
+    # 另起臂复核。
+    "RM_n4l1": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
+                "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+                "env.speed_limit_random_prob": 0.0,
+                "env.map_dir": "artifacts/realmaps/bins_n4l1", "env.num_maps": 5},
+    "RM_n4": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
+              "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+              "env.speed_limit_random_prob": 0.0,
+              "env.map_dir": "artifacts/realmaps/bins_n4", "env.num_maps": 4},
 }
-ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen"}
+ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n4l1": "navy", "RM_n4": "lightseagreen"}
 
 # progress 未覆盖臂沿用的 config 默认 v1 区间（puffer_drive.yaml 现值，逐字喂 env）。
 PROGRESS_LO_DEFAULT = 2.5e-3

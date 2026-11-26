@@ -71,3 +71,13 @@ def test_full_pool_finetune_arm_differs_only_by_init(tmp_path):
     # 全池恢复 E3 配方的限速随机化（zone section 已补），且不再带 RM_n3l1 的显式关闭项语义混淆
     assert mod.ARMS["RM_full"]["env.speed_limit_random_prob"] == 1.0
     assert mod.ARMS["RM_full"]["env.num_maps"] == 12
+
+
+def test_rehearsal_finetune_arm_pool_and_recipe(tmp_path):
+    # 带排练的微调：CARLA 8 城 + nuPlan 4 城，限速随机化保持 E3 原配方（全部带 zone section），E3 初始化
+    mod = _load_module()
+    arm = dict(mod.ARMS["RM_mix_ft"])
+    assert arm.pop("@load_model_path").endswith(".pt")
+    assert arm["env.map_dir"] == "artifacts/realmaps/bins_mix12" and arm["env.num_maps"] == 12
+    assert arm["env.speed_limit_random_prob"] == 1.0
+    assert arm["goal_speed_mode"] == "lane_limit" and arm["train.ent_coef"] == 0.05

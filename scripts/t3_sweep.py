@@ -284,13 +284,21 @@ ARMS: dict[str, dict[str, float | str]] = {
                "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
                "env.speed_limit_random_prob": 1.0,
                "env.map_dir": "artifacts/realmaps/bins_full12", "env.num_maps": 12},
+    # RM_mix_ft = 「带排练的微调」（2026-11-27 01:45 立）：L1（E3→纯真实地图微调 138M）val14 0.66→0.17、CARLA 5.34→1.17，
+    # 诊断为遗忘；本臂地图池 = CARLA 8 城 + nuPlan 4 城（12 图，全部带 zone，限速随机化保持 E3 原配方），
+    # 问：排练能否在适配真实地图的同时保住 val14。面 12x80 时每图恰 1 个 env。
+    "RM_mix_ft": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
+                  "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+                  "env.speed_limit_random_prob": 1.0,
+                  "env.map_dir": "artifacts/realmaps/bins_mix12", "env.num_maps": 12,
+                  "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
     "RM_full_ft": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
                    "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
                    "env.speed_limit_random_prob": 1.0,
                    "env.map_dir": "artifacts/realmaps/bins_full12", "env.num_maps": 12,
                    "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
 }
-ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy", "RM_n3l1_ft": "dodgerblue", "RM_full": "seagreen", "RM_full_ft": "limegreen"}
+ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy", "RM_n3l1_ft": "dodgerblue", "RM_full": "seagreen", "RM_full_ft": "limegreen", "RM_mix_ft": "orange"}
 
 # progress 未覆盖臂沿用的 config 默认 v1 区间（puffer_drive.yaml 现值，逐字喂 env）。
 PROGRESS_LO_DEFAULT = 2.5e-3

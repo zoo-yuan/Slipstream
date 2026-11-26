@@ -116,7 +116,7 @@ def main():
         r = carla(carla_pat[tag])
         carla_rows.append([tag, name] + [f(m(r[face], k)) for face in ("clean", "mix") for k in ("episode_return", "offroad_rate", "num_goals_reached", "avg_speed_per_agent")])
 
-    val14_rows = [val14_row("E3"), val14_row("A1"), val14_row("L1"), val14_row("E5"), val14_row("L2"), val14_row("L3")]
+    val14_rows = [val14_row("E3"), val14_row("CH16x"), val14_row("E5"), val14_row("A1"), val14_row("L1"), val14_row("L2"), val14_row("L3")]
     g1_rows = [g1_row("E3"), g1_row("A1"), g1_row("L1"), g1_row("L2"), g1_row("L3")]
 
     e3v, a1v, l1v = (J(C / f"val14_{x}.json") for x in ("E3", "A1", "L1"))
@@ -125,6 +125,27 @@ def main():
         return "待补" if d is None else f((d.get("table", {}).get(c) or {}).get("value"), 4)
 
     per_a1 = J(C / "val14_A1_failure_profile.json") or {}
+
+    def _v14(label):
+        d = J(C / f"val14_{label}.json")
+        return None if d is None else (d.get("table", {}).get("score") or {}).get("value")
+
+    def _g1(label, col):
+        d = J(C / f"g1_v9_{label}.json")
+        return None if d is None else d["aggregate"]["table"][col]["mean"]
+
+    cross_rows = []
+    for tag, name, dirname in models:
+        if tag == "L3" and tag not in ("L3",):
+            continue
+        r = insim(dirname)
+        c = carla(carla_pat[tag])
+        cross_rows.append([tag, name, f(m(r["clean"], "episode_return")), f(m(r["clean"], "offroad_rate")),
+                           f(m(c["clean"], "episode_return")), f(_v14({"E3": "E3", "A1": "A1", "L1": "L1", "L2": "L2", "L3": "L3"}[tag]), 4),
+                           f(_g1(tag, "ego_progress_along_expert_route")), f(_g1(tag, "ego_is_comfortable"))])
+    cross = table(["", "模型", "in-sim 真实地图 return", "in-sim 路外率", "CARLA return", "val14 score(255)", "G1 v9 进度(7)", "G1 v9 舒适(7)"], cross_rows)
+    tt = J(C / "tt2b_summary.json")
+    tt2b = "待补" if tt is None else html.escape(json.dumps(tt, ensure_ascii=False))
     css = """body{font-family:ui-monospace,Menlo,Consolas,monospace;background:#0b0f14;color:#dce4ee;margin:0;padding:24px;max-width:1180px}
 h1{font-size:22px;color:#fff}h2{font-size:17px;color:#9fd3ff;border-bottom:1px solid #1a222c;padding-bottom:4px;margin-top:34px}
 h3{font-size:14px;color:#e6b673;margin-top:20px}table{border-collapse:collapse;margin:8px 0 16px;font-size:12px}
@@ -153,6 +174,11 @@ val14 <b>{v(l1v,'score')}</b>；代价是对 CARLA 的遗忘（clean {carla_rows
 <b>⑤ owner 决策项</b>：lab42 GPU 驱动降级（22:46 起 nvidia-smi Unknown Error，23:30 起两张卡新进程建不了 CUDA 上下文；已有上下文存活）→ 需重载驱动/重启；
 push origin（本地领先 N 提交）；IL-BC / 124 袋计划的前提（「策略在临沂瘫痪」）已撤销，需重新定位；
 self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129/255 不在推进）是否升为主轴。</div>
+
+<h2>0b · 三把尺子一屏对照（E3 / A1 / L1 / L2 / L3）</h2>
+{cross}
+<p class="muted">口径：in-sim = 本机 gigaflow carla_fast clean n200（只换 map_dir）；CARLA = carla_fast clean n200（本机与 lab42 一致 <1%）；val14 = vegas-255 官方 challenge 口径（PDM 加权，reactive）；G1 v9 = 临沂 10 袋（7 有效）沿专家路线进度。读法：三把尺子给出不同排名时，以带外部对手的尺子（val14 / G1）为准，in-sim 只当训练健康度。</p>
+<p>回放画廊：<a href="g1/galleries/V9/index.html">G1 v9 · E3 / A1 / L1 临沂 10 袋</a>（页面由既有 pufferl 渲染器产出；本次未重做浏览器渲染门）。</p>
 
 <h2>1 · G1 评测尺子重建（三门）</h2>
 <div class="box">路线提案 → 独立评审（refine，R1–R5 全采纳）→ 实现（红→绿，79 测试）→ 独立验证（fresh context，自写重算脚本）。
@@ -184,7 +210,9 @@ self-play 对手分布（A1 对 nuPlan 反应式车流 81/255 有责碰撞、129
 
 <h2>4 · 结构：TerraTransfer++ Phase 2（学会规划）</h2>
 <div class="box">TT-1a rollout 导出（教师自身实现的 8s 未来，零日志轨迹）；TT-1b flow-matching 轨迹教师 + 开环评估（ADE/FDE 按视界，含匀速 / 零位移基线）；
-TT-2a 并行导出 ~20× rollout（教师 = A1，768 场景）。TT-2b（更大数据 + 正则化）结果：<b>待补</b>（见 §6 时间线）。</div>
+TT-2a 并行导出 ~20× rollout（教师 = A1，768 场景）。</div>
+<div class="box note"><b>TT-1b（E3@CARLA，16k 训练帧）</b>：验证 CFM MSE 0.49→1.06（过拟合），ADE 四视界全面劣于匀速基线，动作一致率 33% —— <b>未证明有效</b>。</div>
+<div class="box warn"><b>TT-2b（A1@真实地图，~20× 数据 + weight-decay）</b>：{tt2b}</div>
 
 <h2>5 · 基础设施事件（如实）</h2>
 <ul>

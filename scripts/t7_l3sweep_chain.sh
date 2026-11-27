@@ -19,24 +19,11 @@ STEPS=180000000
 BUDGET=5400   # 单臂墙钟上限 90 分钟（4090@12x80 预计 ~15-25 分钟，仅为保险）
 
 launch_val14(){ # $1 = ckpt 绝对路径 $2 = label
-  local CKPT=$1 LABEL=$2
-  if [ -e "$BASE/$LABEL" ]; then log "val14 OUT exists: $LABEL, skip"; return 0; fi
-  mkdir -p "$BASE/$LABEL"
-  export BASE LABEL CKPT R V PY N=10 TOKENS=tokens_vegas.txt
-  CUDA_VISIBLE_DEVICES= NUPLAN_VAL_DB_DIR=/home/zoo/rino_we/nuplan/val_good CITY_BIN_DIR=$R/artifacts/val14/bins \
-  setsid nohup bash -c '
-    # 内存闸：avail<45G（约 = 已有 ≥2 个 10 分片 val14 在跑）就等，不阻塞训练链；
-    # 昨夜 lab42 有他人 109GB 进程 OOM 前科，闸门保守。
-    while [ "$(free -g | awk 'NR==2{print \$7}')" -lt 45 ]; do echo "[$(date +%T)] RAM gate: avail<45G, wait"; sleep 60; done
-    cd "$V"
-    bash scripts/val14_shard.sh "$CKPT" "$R/artifacts/val14/full543-16x/$TOKENS" vegas "$N" "$BASE/$LABEL"
-    PDM_ARGS=$(for i in $(seq 0 $(($N - 1))); do printf "%s/shard_%d " "$BASE/$LABEL" "$i"; done)
-    CUDA_VISIBLE_DEVICES= $PY scripts/val14_pdm.py $PDM_ARGS --expect-tokens "$BASE/$LABEL/tokens.txt" --label "$LABEL" \
-      --json "$BASE/$LABEL/table.json" --per-scenario "$BASE/$LABEL/per_scenario.csv" > "$BASE/$LABEL/table.txt" 2>&1
-    echo "PDM_RC=$?" >> "$BASE/$LABEL/table.txt"
-    echo T7_VAL14_DONE >> "$BASE/$LABEL/table.txt"
-  ' > "$BASE/$LABEL.launch.log" 2>&1 < /dev/null &
-  log "val14 launched: $LABEL ckpt=$CKPT"
+  # 2026-11-27 21:30 修复：内块改独立脚本 scripts/l3s_val14_run.sh（旧版把 awk 单引号嵌进
+  # 外层单引号 bash -c，字符串截断 → 四个 val14 秒挂；RAM 闸/幂等都在独立脚本里）。
+  setsid nohup bash "$LANE/scripts/l3s_val14_run.sh" "$1" "$2" 10 \
+    > "$BASE/$2.launch.log" 2>&1 < /dev/null &
+  log "val14 launched: $2 ckpt=$1"
 }
 
 log "L3SWEEP_CHAIN_START steps=$STEPS face=12x80 pid=$$"

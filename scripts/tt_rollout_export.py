@@ -23,7 +23,8 @@ frame of the episode, frames without a complete/valid future included:
   obs            (T, D)      float32  dequantized observation of the ego
   action_logits  (T, 12)     float32  teacher re-forward (policy.forward_eval on obs, fp32)
   action         (T,)        float32  raw_action = the 12-class discrete action
-  ego_state      (T, 4)      float32  x, y, heading, speed of agent index 0 (constants.h EGO_IDX)
+  ego_state      (T, 4)      float32  x, y, heading, speed of the resolved ego agent (see
+                _resolve_ego_and_slot; gigaflow replays do not guarantee agent index 0)
   future_xy      (T, H, 2)   float32  positions at t+1..t+H in the body frame at t (forward, left);
                                    zero where t+k >= T (no such frame)
   valid          (T,)        bool     future window t+1..t+H contains no episode truncation, no
@@ -62,7 +63,8 @@ OBS_COL_SPEED = 0  # ego feature 0 = own SIGNED speed / obs_norm_speed_mps (agen
 # accel_long, accel_lat, jerk_long, jerk_lat, goal_radius
 F32_X, F32_Y, F32_H, F32_SPD = 0, 1, 3, 6
 # constants.h AGENT_I32_FIELDS (10): id, type, sim_valid, active_agent, stopped, removed, lane_idx,
-# active_idx, blindness_active, braking_active
+# active_idx, blindness_active, braking_active. NOTE col2 sim_valid is NOT used as an ego filter:
+# a removed agent keeps active_agent=1 (TT-2b audit), so removal is judged by col5 + INVALID position.
 I32_ACTIVE, I32_STOPPED, I32_REMOVED, I32_SLOT = 3, 4, 5, 7
 # constants.h: metrics_array index 0 = COLLISION_IDX (per-step flag; compute_metrics resets it)
 METRICS_COLLISION_IDX = 0
@@ -223,20 +225,75 @@ def dequantize_obs(obs_delta, obs_scale, slot):
     return (quantized.astype(np.float32) * np.asarray(obs_scale, dtype=np.float32)[:, None]).T
 
 
+def _decode_col0_all_slots(obs_delta, obs_scale):
+    """(active_count, frames) float32: obs col0 (signed speed, obs units) of EVERY slot, decoded once.
+
+    Same wraparound semantics as dequantize_obs, but only dimension 0 across all slots -- the
+    ego/slot resolver needs one column of every stream, not one full stream.
+    """
+    q0 = np.cumsum(np.asarray(obs_delta)[:, 0, :].astype(np.int64), axis=1).astype(np.int16)  # (A, F)
+    scale0 = float(np.asarray(obs_scale).reshape(-1)[0])
+    return q0.astype(np.float32) * scale0
+
+
+def _resolve_ego_and_slot(agent_i32, agent_f32, col0, speed_norm, T, active_count):
+    """Pick the ego agent and its obs slot for a (possibly multi-agent) gigaflow replay.
+
+    Root cause fixed here (2026-11-27, TT-2b premises 1+2): agent_i32 col7 (active_idx) is NOT a
+    reliable obs-slot map on multi-agent gigaflow replays -- vegas probes measured agent 0's true
+    slot at 17 while its col7 said 0 (linyi happened to agree), so decoding "slot = col7" read
+    ANOTHER agent's obs: the speed guard then failed at 3.5-10 m/s on ~70% of A1 replays, which
+    the night audit misread as "obs col0 is not the speed feature". col0 IS the signed speed,
+    per slot; only the slot map was wrong (and on some replays agent 0 is a removed agent:
+    active=1, sim_valid=0, removed=1, position = INVALID_POSITION).
+
+    Resolution (empirical, col7-independent): a candidate ego is active on every frame, never
+    removed, and starts at a valid position; its slot is the one whose decoded |col0| *
+    speed_norm matches agent_f32 col6 speed with mean error < SPEED_GUARD_MPS, uniquely. A
+    stationary agent matches every zero-speed slot (ambiguous) and is skipped. Agents are tried
+    in index order, so single-ego CARLA replays (agent 0) keep their exact TT-1a behaviour.
+    Returns (ego_idx, slot, mean_err); raises when no candidate resolves.
+    """
+    col0_mps = np.abs(col0.astype(np.float64)) * float(speed_norm)  # (A, T)
+    ok = (
+        np.all(agent_i32[:T, :, I32_ACTIVE] == 1, axis=0)
+        & np.all(agent_i32[:T, :, I32_REMOVED] == 0, axis=0)
+        & (np.abs(agent_f32[0, :, F32_X] - INVALID_POSITION_M) > 1.0)
+    )
+    diag = []
+    for i in np.nonzero(ok)[0]:
+        speed = agent_f32[:T, i, F32_SPD].astype(np.float64)
+        err = np.abs(col0_mps - speed[None, :]).mean(axis=1)  # (active_count,)
+        slot = int(np.argmin(err))
+        hits = int(np.count_nonzero(err < SPEED_GUARD_MPS))
+        diag.append({"agent": int(i), "best_slot": slot, "mean_err_mps": round(float(err[slot]), 3),
+                     "slots_within_tol": hits})
+        if err[slot] < SPEED_GUARD_MPS and hits == 1:
+            return int(i), slot, float(err[slot])
+    raise ValueError(
+        "no ego candidate resolves to a unique obs slot (first candidates: "
+        f"{diag[:6]}; every agent fails the col0 speed match or is ambiguous)"
+    )
+
+
 def extract_episode(replay_path, speed_guard="abort"):
     """One replay -> dict of ego-frame arrays plus provenance, with alignment guards.
 
     speed_guard="report" keeps a replay whose speed check fails (speed_guard_pass False, the max
-    error and the frames over are returned); every other guard still aborts. TT-2b: the A1 real-map
-    rollouts carry an obs speed that lags agent_f32 col6 by up to ~11 m/s (root cause unidentified).
+    error and the frames over are returned); every other guard still aborts. TT-2b night note
+    ("obs speed lags agent_f32 by up to ~11 m/s, root cause unidentified") is RESOLVED 2026-11-27:
+    the lag was the col7 slot-map bug -- see _resolve_ego_and_slot.
 
     Guards (each aborts: a silent column/offset drift still yields plausible arrays):
       - obs_layout must be the agent_dim_frame_delta codec this decoder implements;
-      - the ego's obs slot (agent_i32 col 7, active_idx) must be constant within the episode
-        and the ego active (col 3) on every frame;
-      - |abs(obs col0 * speed_norm) - agent_f32 speed| < SPEED_GUARD_MPS: obs[t] and agent_f32[t]
-        describe the same state. obs col0 is the signed speed, agent_f32 col6 the unsigned one
-        (they differ in sign while the ego reverses); same guard as speed_attainment.load_episode.
+      - ego and obs slot resolve empirically (_resolve_ego_and_slot): an active, never-removed,
+        valid-position agent whose decoded obs col0 matches its agent_f32 speed uniquely. This
+        subsumes the old "constant col7 slot + agent 0 active" checks and fixes both observed
+        TT-2b abort classes (removed agent 0; col7 pointing at another agent's slot);
+      - |abs(obs col0 * speed_norm) - agent_f32 speed| < SPEED_GUARD_MPS on the RESOLVED pair:
+        obs[t] and agent_f32[t] describe the same state. obs col0 is the signed speed,
+        agent_f32 col6 the unsigned one (they differ in sign while the ego reverses); same
+        guard as speed_attainment.load_episode.
     """
     import pufferlib.viz
 
@@ -253,22 +310,19 @@ def extract_episode(replay_path, speed_guard="abort"):
     active_count, obs_dim, frames_obs = chunks["obs"].shape
     if not (frames_obs == T == chunks["raw_action"].shape[0] == chunks["policy_probs"].shape[0]):
         raise ValueError(f"{replay_path}: chunk frame counts disagree")
-    if EGO_IDX >= agent_cap or active_count < 1:
-        raise ValueError(f"{replay_path}: agent_cap {agent_cap}, active_count {active_count}")
+    if active_count < 1:
+        raise ValueError(f"{replay_path}: active_count {active_count}")
 
-    slots = np.unique(agent_i32[:T, EGO_IDX, I32_SLOT])
-    if slots.size != 1 or not (0 <= int(slots[0]) < active_count):
-        raise ValueError(f"{replay_path}: ego obs slot (agent_i32 col {I32_SLOT}) is {slots.tolist()}, "
-                         f"expected one constant slot in [0, {active_count})")
-    slot = int(slots[0])
-    if not np.all(agent_i32[:T, EGO_IDX, I32_ACTIVE] == 1):
-        raise ValueError(f"{replay_path}: ego (agent index {EGO_IDX}) is not active on every frame")
+    speed_norm = float(header["scales"]["speed_to_mps"])
+    col0 = _decode_col0_all_slots(chunks["obs"], chunks["obs_scale"])
+    ego_idx, slot, slot_resolution_err = _resolve_ego_and_slot(
+        agent_i32, agent_f32, col0, speed_norm, T, active_count
+    )
 
     obs = dequantize_obs(chunks["obs"], chunks["obs_scale"], slot)
     if obs.shape != (T, obs_dim):
         raise ValueError(f"{replay_path}: decoded obs {obs.shape} != ({T}, {obs_dim})")
-    speed_norm = float(header["scales"]["speed_to_mps"])
-    speed = agent_f32[:T, EGO_IDX, F32_SPD].astype(np.float64)
+    speed = agent_f32[:T, ego_idx, F32_SPD].astype(np.float64)
     if speed_guard not in SPEED_GUARD_MODES:
         raise ValueError(f"speed_guard must be one of {SPEED_GUARD_MODES}, got {speed_guard!r}")
     speed_err = np.abs(np.abs(obs[:, OBS_COL_SPEED].astype(np.float64) * speed_norm) - speed)
@@ -276,18 +330,22 @@ def extract_episode(replay_path, speed_guard="abort"):
     if frames_over and speed_guard == "abort":
         raise ValueError(f"{replay_path}: obs/agent_f32 speed guard failed (max err {speed_err.max():.4f} m/s)")
 
-    infraction = (metrics_f32[:T, EGO_IDX, METRICS_COLLISION_IDX] > 0) | (agent_i32[:T, EGO_IDX, I32_REMOVED] == 1)
+    infraction = (metrics_f32[:T, ego_idx, METRICS_COLLISION_IDX] > 0) | (agent_i32[:T, ego_idx, I32_REMOVED] == 1)
     return {
         "obs": obs,
         "action": chunks["raw_action"][:T, slot].astype(np.float32),
         "policy_probs": chunks["policy_probs"][:T, slot].astype(np.float32),
-        "ego_state": agent_f32[:T, EGO_IDX, [F32_X, F32_Y, F32_H, F32_SPD]].astype(np.float32),
-        "ego_stopped": agent_i32[:T, EGO_IDX, I32_STOPPED] == 1,
+        "ego_state": agent_f32[:T, ego_idx, [F32_X, F32_Y, F32_H, F32_SPD]].astype(np.float32),
+        "ego_stopped": agent_i32[:T, ego_idx, I32_STOPPED] == 1,
         "infraction": infraction,
         "provenance": {"replay": Path(replay_path).name, "map": match.group("map"),
                        "seed": int(match.group("seed")), "episode": int(match.group("episode"))},
         "active_count": int(active_count),
         "obs_dim": int(obs_dim),
+        "ego_agent_idx": int(ego_idx),
+        "ego_obs_slot": int(slot),
+        "ego_slot_col7": int(agent_i32[0, ego_idx, I32_SLOT]),  # the pre-fix assumption; may disagree
+        "slot_resolution_err_mps": float(slot_resolution_err),
         "speed_guard_max_err_mps": float(speed_err.max()),
         "speed_guard_pass": frames_over == 0,
         "speed_guard_frames_over": frames_over,
@@ -598,6 +656,9 @@ def build(args):
                 "obs_dim": episode["obs_dim"], "frames": int(len(shard["valid"])),
                 "valid_frames": int(shard["valid"].sum()),
                 "ego_stopped_at_t_among_valid": int((episode["ego_stopped"] & shard["valid"]).sum()),
+                "ego_agent_idx": episode["ego_agent_idx"], "ego_obs_slot": episode["ego_obs_slot"],
+                "ego_slot_col7": episode["ego_slot_col7"],
+                "slot_resolution_err_mps": episode["slot_resolution_err_mps"],
                 "speed_guard_max_err_mps": episode["speed_guard_max_err_mps"],
                 "speed_guard_pass": episode["speed_guard_pass"],
                 "speed_guard_frames_over": episode["speed_guard_frames_over"],
@@ -632,8 +693,11 @@ def build(args):
         "num_episodes": len(shards), "num_frames": num_frames,
         "valid_frames": int(valid_mask.sum()),
         "valid_fraction": float(valid_mask.mean()) if num_frames else None,
-        "ego": f"agent index {EGO_IDX} only; active agents per episode (same frozen policy, all but one "
-               f"discarded) = {sorted({e['active_count'] for e in episodes})}",
+        "ego": "one resolved ego per episode (multi-agent gigaflow replays: the first agent whose "
+               "obs col0 matches its speed uniquely -- agent 0 when it qualifies, else the next agent; "
+               "agent_i32 col7 is not a reliable slot map, see _resolve_ego_and_slot). The other "
+               "active agents are rolled out and discarded; meta.json records active_count.",
+        "active_agents_per_episode": sorted({e["active_count"] for e in episodes}),
         "ckpt": {"path": str(Path(args.ckpt).resolve()), "config": str(ckpt_config_path),
                  "sha256": hashlib.sha256(Path(args.ckpt).read_bytes()).hexdigest()},
         "map_dir": env_cfg.get("map_dir"),

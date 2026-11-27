@@ -298,9 +298,15 @@ _ENV = {"num_goals": 1, "goal_radius": 2.0, "reward_conditioning": False, "obs_s
         "obs_slots_lane_n": 1, "obs_slots_boundary_n": 1, "obs_slots_traffic_controls_n": 1}
 
 
-def _ego_slot_replay(directory, ego_slot=1, state_speed=None):
+def _ego_slot_replay(directory, ego_slot=1, state_speed=None, state_speed_all=None,
+                      glitch=None, col7_lie=False, remove_agent0=False):
     """Two active agents; agent index 0 (the ego) sits in obs slot `ego_slot`, agent 1 in the other.
-    obs col0 of the ego = (5 + 0.5 t) / 60; state_speed overrides agent_f32 col6 (breaks the guard)."""
+    obs col0 of the ego = (5 + 0.5 t) / 60; state_speed overrides agent 0's agent_f32 col6 (its obs
+    no longer matches -> agent 0 unresolvable); state_speed_all overrides both (nobody resolvable);
+    glitch = (frame, delta) adds a one-frame m/s glitch to agent 0's state speed (mean-resolution
+    still lands on the ego, the per-frame guard trips); col7_lie stamps agent 0's col7 with the
+    OTHER slot (the gigaflow stale-map bug); remove_agent0 marks agent 0 removed (active flag kept,
+    INVALID position -- the pitt probe shape)."""
     Path(directory).mkdir(parents=True, exist_ok=True)
     other_slot = 1 - ego_slot
     agent_f32 = np.zeros((FRAMES, 2, 13), np.float32)
@@ -317,12 +323,25 @@ def _ego_slot_replay(directory, ego_slot=1, state_speed=None):
             agent_f32[t, agent_idx, 0] = 100.0 + 2.0 * t + 10.0 * agent_idx
             agent_f32[t, agent_idx, 1] = -50.0 + 1.0 * t
             agent_f32[t, agent_idx, 3] = 0.25
-            agent_f32[t, agent_idx, 6] = state_speed if (state_speed is not None and agent_idx == 0) else speed
+            if state_speed_all is not None:
+                agent_f32[t, agent_idx, 6] = state_speed_all
+            elif state_speed is not None and agent_idx == 0:
+                agent_f32[t, agent_idx, 6] = state_speed
+            else:
+                agent_f32[t, agent_idx, 6] = speed
             agent_i32[t, agent_idx, 0] = agent_idx
             agent_i32[t, agent_idx, 3] = 1
             agent_i32[t, agent_idx, 7] = slot
             raw_action[t, slot] = 3.0 + slot
             policy_probs[t, slot] = 1.0 / 12.0
+    if glitch is not None:
+        frame, delta = glitch
+        agent_f32[frame, 0, 6] += delta  # obs stream untouched: a state-side glitch
+    if remove_agent0:  # the pitt shape: active flag KEPT, removed + INVALID position
+        agent_i32[:, 0, 5] = 1
+        agent_f32[:, 0, 0] = ttx.INVALID_POSITION_M
+    if col7_lie:  # the gigaflow shape: agent 0's stream lives in ego_slot, col7 says the other
+        agent_i32[:, 0, 7] = other_slot
     metrics_f32 = np.zeros((FRAMES, 2, 19), np.float32)
     metrics_f32[FRAMES - 1, 0, ttx.METRICS_COLLISION_IDX] = 1.0  # ego collides on the last frame
     replay = {
@@ -377,20 +396,58 @@ def test_extract_episode_accepts_reverse_motion_signed_obs_speed(tmp_path):
     assert np.all(episode["obs"][:, 0] < 0) and np.all(episode["ego_state"][:, 3] > 0)
 
 
-def test_extract_episode_aborts_on_obs_state_misalignment(tmp_path):
-    # obs col0 = (5 + 0.5 t) / 60 but the state says 30 m/s: obs[t] and agent_f32[t] are not the same state
-    path, _, _ = _ego_slot_replay(tmp_path / "speed", state_speed=30.0)
-    with pytest.raises(ValueError, match="speed guard"):
+def test_extract_episode_skips_a_misaligned_agent_and_takes_the_next_aligned_one(tmp_path):
+    # agent 0's state speed says 30 while its obs stream says 5+0.5t: with the resolver agent 0 is
+    # simply not a resolvable ego and the next aligned agent (agent 1: speed 11 = slot 0's col0)
+    # becomes the ego. The old code aborted; aborting now requires EVERY agent misaligned.
+    path, obs, agent_f32 = _ego_slot_replay(tmp_path, state_speed=30.0)
+    episode = ttx.extract_episode(path)
+    assert episode["ego_agent_idx"] == 1 and episode["ego_obs_slot"] == 0
+    assert np.allclose(episode["ego_state"][:, 3], 11.0)
+    assert np.allclose(episode["action"], 3.0)  # raw_action of slot 0
+    assert episode["speed_guard_pass"] is True
+
+
+def test_extract_episode_aborts_when_no_agent_resolves(tmp_path):
+    path, _, _ = _ego_slot_replay(tmp_path / "all", state_speed_all=30.0)
+    with pytest.raises(ValueError, match="no ego candidate"):
         ttx.extract_episode(path)
 
 
+def test_extract_episode_resolves_the_slot_when_col7_points_elsewhere(tmp_path):
+    # The TT-2b root cause (2026-11-27): on multi-agent gigaflow replays agent_i32 col7 is not the
+    # obs-slot map (vegas probes: agent 0's true slot 17, col7 0). Agent 0's stream is in slot 1
+    # while col7 says 0: the resolver must decode slot 1 and record the stale col7 for the audit.
+    path, obs, _ = _ego_slot_replay(tmp_path, ego_slot=1, col7_lie=True)
+    episode = ttx.extract_episode(path)
+    assert episode["ego_agent_idx"] == 0 and episode["ego_obs_slot"] == 1
+    assert episode["ego_slot_col7"] == 0  # the stale map value, kept in provenance
+    assert np.abs(episode["obs"] - obs[:, 1, :]).max() < 2e-3  # the ego's stream, not the other's
+    assert np.allclose(episode["action"], 4.0)  # slot 1's action stream
+    assert episode["speed_guard_pass"] is True
+
+
+def test_extract_episode_takes_the_next_agent_when_the_first_is_removed(tmp_path):
+    # The other TT-2b abort class: agent 0 removed (active flag kept, removed=1, INVALID position).
+    path, obs, agent_f32 = _ego_slot_replay(tmp_path, remove_agent0=True)
+    episode = ttx.extract_episode(path)
+    assert episode["ego_agent_idx"] == 1 and episode["ego_obs_slot"] == 0
+    assert np.allclose(episode["ego_state"][:, :2], agent_f32[:, 1, :2])
+    assert np.allclose(episode["action"], 3.0)
+    assert episode["speed_guard_pass"] is True
+
+
 def test_extract_episode_report_mode_keeps_the_replay_and_tallies_the_speed_guard(tmp_path):
-    # The same misaligned replay as the abort test above: report returns it, with the tallies.
-    over, _, _ = _ego_slot_replay(tmp_path / "over", state_speed=30.0)
+    # A one-frame 0.3 m/s state glitch: the resolver's mean match still lands on the ego
+    # (0.3/8 < SPEED_GUARD_MPS), but the per-frame guard trips exactly once -> report tallies,
+    # abort raises. The clean replay stays fully green.
+    over, _, _ = _ego_slot_replay(tmp_path / "over", glitch=(3, 0.3))
     episode = ttx.extract_episode(over, speed_guard="report")
     assert episode["speed_guard_pass"] is False and len(episode["obs"]) == FRAMES
-    assert episode["speed_guard_frames_over"] == FRAMES  # obs speed 5 + 0.5 t vs 30 m/s on every frame
-    assert episode["speed_guard_max_err_mps"] == pytest.approx(25.0, abs=0.01)  # largest at t = 0
+    assert episode["speed_guard_frames_over"] == 1
+    assert episode["speed_guard_max_err_mps"] == pytest.approx(0.3, abs=0.02)
+    with pytest.raises(ValueError, match="speed guard"):
+        ttx.extract_episode(over)
     clean, _, _ = _ego_slot_replay(tmp_path / "clean")
     episode = ttx.extract_episode(clean, speed_guard="report")
     assert episode["speed_guard_pass"] is True and episode["speed_guard_frames_over"] == 0
@@ -420,12 +477,15 @@ class _FlatPolicy(torch.nn.Module):
 
 
 def _build_args(tmp_path, monkeypatch, speed_guard):
-    """build argv on a run dir holding one clean and one speed-misaligned replay (dt 2 s -> H 4)."""
+    """build argv on a run dir holding one clean and one one-frame-glitch replay (dt 2 s -> H 4).
+    The glitch (state-side +0.3 m/s on one frame) keeps the resolver on the ego by mean error but
+    trips the per-frame speed guard exactly once -- the report/abort modes' separation under the
+    ego-resolver contract (the old all-frames state_speed=30 variant now just resolves agent 1)."""
     run_dir = tmp_path / "run"
     replay_dir = run_dir / "carla" / "carla" / "replays_zlib"
     replay_dir.mkdir(parents=True)
     clean, _, _ = _ego_slot_replay(tmp_path / "clean")
-    over, _, _ = _ego_slot_replay(tmp_path / "over", state_speed=30.0)
+    over, _, _ = _ego_slot_replay(tmp_path / "over", glitch=(3, 0.3))
     clean.rename(replay_dir / clean.name)  # seed 7, episode 3
     over.rename(replay_dir / "syntheticmap__seed_8__episode_000004.replay.zlib")  # sorts after it
     env = {"dt": 2.0, "base_max_speed_mps": 20.0, "max_speed_mps": None, "reward_randomization": False,
@@ -461,11 +521,11 @@ def test_build_report_mode_records_the_speed_guard_in_meta(tmp_path, monkeypatch
     assert meta["speed_guard"] == "report" and meta["num_episodes"] == 2
     clean, over = meta["episodes"]  # sorted by replay name
     assert clean["speed_guard_pass"] is True and clean["speed_guard_frames_over"] == 0
-    assert over["speed_guard_pass"] is False and over["speed_guard_frames_over"] == FRAMES
-    assert over["speed_guard_max_err_mps"] == pytest.approx(25.0, abs=0.01)
+    assert over["speed_guard_pass"] is False and over["speed_guard_frames_over"] == 1
+    assert over["speed_guard_max_err_mps"] == pytest.approx(0.3, abs=0.02)
     assert meta["speed_guard_summary"]["episodes_over"] == 1
     assert meta["speed_guard_summary"]["episodes_total"] == 2
-    assert meta["speed_guard_summary"]["frames_over"] == FRAMES
+    assert meta["speed_guard_summary"]["frames_over"] == 1
     assert meta["speed_guard_summary"]["frames_total"] == 2 * FRAMES
     # the flat logged policy_probs of the fixture: the alignment ratio test cannot run, so nothing is
     # silently counted as checked
@@ -487,15 +547,19 @@ def test_build_guard_fail_skip_drops_and_lists_replays_the_other_guards_reject(t
     # the encoder takes float observations, not the decoded int16 delta chunk
     viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "obs": obs_varying}, str(varying))
     varying = varying.rename(replay_dir / "syntheticmap__seed_9__episode_000005.replay.zlib")
-    # the A1 rollouts' case: the ego has no obs slot on any frame (agent_i32 col 7 = -1)
+    # the A1 rollouts' case, now FIXED: agent 0's col7 = -1 (stale/absent slot map) no longer aborts --
+    # the resolver finds the true stream and meta records the stale col7 for the audit trail
     noslot, obs_noslot, _ = _ego_slot_replay(tmp_path / "noslot")
     chunks = viz.read_replay_zlib(str(noslot))[1]
     chunks["agent_i32"] = chunks["agent_i32"].copy()
     chunks["agent_i32"][:, 0, ttx.I32_SLOT] = -1
     viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "obs": obs_noslot}, str(noslot))
     noslot = noslot.rename(replay_dir / "syntheticmap__seed_10__episode_000006.replay.zlib")  # sorts first
+    # a replay no agent of which resolves (all states misaligned): the structural skip case
+    nores, _, _ = _ego_slot_replay(tmp_path / "nores", state_speed_all=30.0)
+    nores = nores.rename(replay_dir / "syntheticmap__seed_11__episode_000007.replay.zlib")  # sorts before seed_7
 
-    with pytest.raises(ValueError, match="ego obs slot"):  # the default --guard-fail abort still stops the build
+    with pytest.raises(ValueError, match="no ego candidate"):  # the default --guard-fail abort still stops the build
         ttx.build(args)
     assert not (Path(args.out) / "meta.json").exists()
     args = ttx.build_parser().parse_args(
@@ -503,29 +567,30 @@ def test_build_guard_fail_skip_drops_and_lists_replays_the_other_guards_reject(t
          "--speed-guard", "report", "--guard-fail", "skip"])
     assert ttx.build(args) == 0
     meta = json.loads((Path(args.out) / "meta.json").read_text())
-    assert meta["guard_fail"] == "skip" and meta["num_replays_on_disk"] == 4
-    assert meta["num_episodes"] == 2  # the clean replay and the speed-misaligned one (report mode)
+    assert meta["guard_fail"] == "skip" and meta["num_replays_on_disk"] == 5
+    assert meta["num_episodes"] == 3  # clean, glitch (report mode), noslot (the fixed A1 case)
     assert meta["speed_guard_summary"]["episodes_over"] == 1
     assert meta["guards_skipped"]["replays"] == 2
     assert meta["guards_skipped"]["by_guard"] == {"structural": 1, "teacher_alignment": 1}
     assert {(item["replay"], item["guard"]) for item in meta["guards_skipped"]["items"]} == {
-        (varying.name, "teacher_alignment"), (noslot.name, "structural")}
+        (varying.name, "teacher_alignment"), (nores.name, "structural")}
+    noslot_ep = [e for e in meta["episodes"] if e["replay"] == noslot.name][0]
+    assert noslot_ep["ego_slot_col7"] == -1 and noslot_ep["speed_guard_pass"] is True
     with pytest.raises(SystemExit):
         ttx.build_parser().parse_args(["build", "--run-dir", "r", "--ckpt", "c", "--out", "o",
                                        "--guard-fail", "ignore"])
 
 
-def test_extract_episode_requires_one_constant_ego_slot(tmp_path):
+def test_extract_episode_requires_one_agents_stream_to_resolve(tmp_path):
     path, obs, _ = _ego_slot_replay(tmp_path)
     header, chunks = viz.read_replay_zlib(str(path))
     assert header["obs_layout"] == "agent_dim_frame_delta" and header["active_count"] == 2
-    # Move the ego from obs slot 1 to slot 0 at frame 4 (agent 1 the other way): the frame-delta
-    # codec is per slot, so there is no single decodable ego stream.
-    agent_i32 = chunks["agent_i32"].copy()
-    for t in range(4, FRAMES):
-        agent_i32[t, 0, ttx.I32_SLOT], agent_i32[t, 1, ttx.I32_SLOT] = 0, 1
-    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "agent_i32": agent_i32, "obs": obs}, str(path))
-    with pytest.raises(ValueError, match="ego obs slot"):
+    # Swap the two obs streams mid-episode: the frame-delta codec is per slot, so neither slot
+    # holds one agent's stream afterwards; the col0-speed resolver fails for both agents.
+    swapped = obs.copy()
+    swapped[4:] = swapped[4:, ::-1]
+    viz.save_interactive_replay_zlib({}, {"env": _ENV, **chunks, "obs": swapped}, str(path))
+    with pytest.raises(ValueError, match="no ego candidate"):
         ttx.extract_episode(path)
 
 

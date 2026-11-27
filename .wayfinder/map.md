@@ -38,5 +38,6 @@
 
 - **吞吐形态改造（C 引擎 + GPU 零拷贝推理）**——2026-11-03 范围裁决：单服务器 GPU 包线（1e9–1e10 步）下不立项；若未来升多节点另开新 effort。
 - TerraTransfer / TerraTransfer++ 的 vision 对齐与轨迹蒸馏管线（「学会看/学会规划」是另一个 effort，分析见 11-03 文档 §5，不因本图复活）。
+  - 2026-11-26 owner 指令更新：TerraTransfer/TerraTransfer++ 的**结构**（教师 rollout 导出 → 轨迹教师）升为在途车道，与平台复刻合为「大结果」；进度与裁决见 `docs/STATE.md` Next 与 `docs/adr/0013`（本条的「不复活」仅指其 vision 对齐管线不在本图范围内）。
 - Photorealistic 渲染闭环 RL（CARLA/3DGS 路线）。
 - 商业仿真器采购或闭源栈集成（Applied Intuition 栈不可得，只能借配方）。

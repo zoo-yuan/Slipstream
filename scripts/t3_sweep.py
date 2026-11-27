@@ -292,13 +292,39 @@ ARMS: dict[str, dict[str, float | str]] = {
                   "env.speed_limit_random_prob": 1.0,
                   "env.map_dir": "artifacts/realmaps/bins_mix12", "env.num_maps": 12,
                   "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
+    # Wave L3S（2026-11-27 午后，lab42 GPU0）：L3 排练微调「进度回调小扫」——STATE.md Next 代理项
+    # 「L3 的进度回调小扫（LR/步数）」，给 owner ③ 主轴裁决供读数。背景（ADR-0013）：L3@360M =
+    # val14 0.5555（E3 0.6561）、行进 0.68（E3 0.92）、CARLA 保留 96–98%——缺口在行进。
+    # 三臂均 = RM_mix_ft 逐字 + 单一变量；统一钉 180M 步（L3 的一半）：「更短步数」主干效应由
+    # 同配方基线臂 RM_mix_ft@180M 隔离，三变量臂只对基线臂读数。
+    #   lr5      = LR 5e-4 → 2.5e-4（更低 LR，压微调遗忘）
+    #   prog2    = progress 区间 ×2（2.5e-3/2.5e-2 → 5e-3/5e-2，直接推行进）
+    #   lr5prog2 = 两变量叠加
+    # 门 = val14 官方口径行进+进度（lab42 纯 CPU 分片，t7_val14 同式）；对照 E3 / L3@360M。
+    "RM_mix_ft_lr5": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
+                      "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+                      "env.speed_limit_random_prob": 1.0,
+                      "env.map_dir": "artifacts/realmaps/bins_mix12", "env.num_maps": 12,
+                      "train.learning_rate": 0.00025,
+                      "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
+    "RM_mix_ft_prog2": {"reward_progress_lo": 5e-3, "reward_progress_hi": 5e-2, "train.ent_coef": 0.05,
+                        "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+                        "env.speed_limit_random_prob": 1.0,
+                        "env.map_dir": "artifacts/realmaps/bins_mix12", "env.num_maps": 12,
+                        "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
+    "RM_mix_ft_lr5prog2": {"reward_progress_lo": 5e-3, "reward_progress_hi": 5e-2, "train.ent_coef": 0.05,
+                           "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+                           "env.speed_limit_random_prob": 1.0,
+                           "env.map_dir": "artifacts/realmaps/bins_mix12", "env.num_maps": 12,
+                           "train.learning_rate": 0.00025,
+                           "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
     "RM_full_ft": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
                    "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
                    "env.speed_limit_random_prob": 1.0,
                    "env.map_dir": "artifacts/realmaps/bins_full12", "env.num_maps": 12,
                    "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
 }
-ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy", "RM_n3l1_ft": "dodgerblue", "RM_full": "seagreen", "RM_full_ft": "limegreen", "RM_mix_ft": "orange"}
+ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy", "RM_n3l1_ft": "dodgerblue", "RM_full": "seagreen", "RM_full_ft": "limegreen", "RM_mix_ft": "orange", "RM_mix_ft_lr5": "darkorange", "RM_mix_ft_prog2": "orangered", "RM_mix_ft_lr5prog2": "tomato"}
 
 # progress 未覆盖臂沿用的 config 默认 v1 区间（puffer_drive.yaml 现值，逐字喂 env）。
 PROGRESS_LO_DEFAULT = 2.5e-3

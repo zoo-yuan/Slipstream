@@ -1,6 +1,6 @@
 # STATE
 
-As-of: abdd5d6（夜战 2026-11-26/27 终局：G1「保守瘫痪」裁决撤销（ADR-0012，七缺陷 + 独立验证）；真实地图零演示训练首轮（ADR-0013）纯真实地图臂 val14 全崩 0.17–0.31 vs E3 0.6561，**带排练的微调 L3 = 0.5555 保住 85% 且安全项反超**；E5 0.5837 / 16× 0.5445 也低于 E3 → **E3 仍是 val14 最高读数**；结构 TT 骨架就绪、首个轨迹教师未证明有效、TT-2b 被数据完整性守卫挡住）
+As-of: 4c73972（夜战 2026-11-26/27 终局：G1「保守瘫痪」裁决撤销（ADR-0012，七缺陷 + 独立验证）；真实地图零演示训练首轮（ADR-0013）纯真实地图臂 val14 全崩 0.17–0.31 vs E3 0.6561，**带排练的微调 L3 = 0.5555 保住 85% 且安全项反超**；E5 0.5837 / 16× 0.5445 也低于 E3 → **E3 仍是 val14 最高读数**；结构 TT 骨架就绪、首个轨迹教师未证明有效、TT-2b 被数据完整性守卫挡住）
 （2026-11-27 凌晨：**三把尺子三个排名**——in-sim gigaflow 真实地图 A1/L1 ≫ E3（1.92 vs 0.15），val14 官方 E3 ≫ 排练微调 L3 ≫ 纯真实地图臂，G1 v9 沿线率 L2/L3 7/7 > E3 5/7 > A1 3/7。纯真实地图训练在各自训练过的 nuPlan 城市上集体崩 → 系统性错位；线索 = 交互密度 / 整城 bin 可行驶区保真（后者仅假说）。lab42 GPU 驱动降级，训练转本机 3060。）
 （2026-11-26 夜：A1 `RM_n3l1` 22:05–23:30 训满 972M（训练曲线与 E3 同 epoch 重合）；lab42 内存被他人 109GB 进程耗尽（00:28 OOM）；子代理首波 5/5 撞 30 分钟上限后改 ≤20 分钟切片。）
 （2026-11-21 夜：vegas 255 场景官方口径首读 E3 0.6561；IL-BC 10 袋关轴；route 折返修复；冻结诊断链补 obs 反量化 bug。）
@@ -19,7 +19,7 @@ As-of: abdd5d6（夜战 2026-11-26/27 终局：G1「保守瘫痪」裁决撤销�
 ## Docs 台账
 
 - `docs/adr/0012-g1-harness-defects-and-paralysis-verdict-revoked.md`、`docs/adr/0013-real-map-zero-demo-training-first-round.md`（2026-11-27）；`docs/FAQ.md` Q6 改写（旧「近冻结」口径作废）。
-- `docs/lessons.md` +11（2026-11-27：权威账本 / resolved 配置 / 枚举常量参照 / in-sim vs 外部对手尺子 / 子代理上限 / 自匹配 kill 升格 / 相对日期 / 内存与 CPU 超订 / GPU 降级形态）。
+- `docs/lessons.md` +14（2026-11-27：权威账本 / resolved 配置 / 枚举常量参照 / in-sim vs 外部对手尺子 / 子代理上限 / **自匹配 kill 已升格为结构 `scripts/pidfile.sh`**（PID 文件启停，禁模式匹配）/ 相对日期 / 内存与 CPU 超订 / GPU 降级形态 / obs 列语义取自 header（第二次，结构待建）/ `map_cache_preload` 累计返回）。`.wayfinder/map.md` TerraTransfer 条目加注 owner 11-26 指令（结构车道在范围内）。
 - `.scratch/handoff/2026-11-27-night-platform-structure.md`（夜战交接，含复跑命令与 owner 决策项）；`.scratch/night-2026-11-26-board.md`（逐小时事实流）；`artifacts/2026-11-27-NIGHT-REPORT.html`（验收页，`scripts/t7_night_report.py` 生成，读 `artifacts/t7-realmaps-local/cache/`）；`artifacts/g1/galleries/V9/index.html`（E3/A1/L1 临沂回放）。
 - 历史台账：`docs/2026-11-03-Terra系列全景与PufferDrive落地路线.md`、`2026-11-12-量级改进路径提案.md`、`2026-11-13-北极星对齐与数据轴裁决输入.md`、`2026-11-13-SOTA模型规格与ONNX导出及评测方法.md`（冻结）；`.wayfinder/research/`；`docs/FAQ.md`（活文档，Q1–Q6；**Q6 的「ego 近冻结」口径已被 ADR-0012 推翻，待改**）。
 

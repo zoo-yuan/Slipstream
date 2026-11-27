@@ -42,7 +42,10 @@
 - **bin 里的枚举字段是原样落盘的**（Apollo 场景把所有车写成 UNKNOWN(0)，转换器作者照另一个头文件的注释写成 0）：跨文件常量（constants.h 的 UNKNOWN/VEHICLE）必须在转换器处引用仓内唯一参照（`nuplan_bridge._NUPLAN_AGENT_TYPE`）并用单测钉死；独立验证者从「类型直方图里没有 VEHICLE」抓到。
 - **in-sim gigaflow 面与「外部对手」尺子可以给出相反的排名**（A1 在 in-sim 真实地图 12× 于 E3，val14 却 0.305 vs 0.656，G1 回放也最差）：self-play 训练里的对手是自己，nuPlan 反应式车流 / log 回放车流是另一种分布。模型优劣裁决以带外部对手的尺子为准，in-sim 只当训练健康度。
 - **子代理 30 分钟硬上限（第 N 次，今晚 5/5 首波全灭）**：切片 ≤20 分钟；开工先空提交、每步 commit、报告增量落盘——这波之后 0 个子任务因超时丢成果。
-- **按模式杀进程的自匹配，今晚又中 3 次（累计 ≥5）→ 升格为结构**：长任务启动时把 PID 写进仓库内 pid 文件，只按 PID 杀；临时排查用 `pgrep -f "字符类"`（如 `[t]3_sweep`）且**同一条命令行其余部分不得出现该字面量**。
+- **按模式杀进程的自匹配，今晚又中 3 次（累计 ≥6）→ 已升格为结构**：`scripts/pidfile.sh start|stop|status <name>`（`tests/unit_tests/test_pidfile_sh.py`）——长任务一律经它启动，PID 写仓库内 `.pids/<name>.pid`，`stop` 只杀该 PID 的进程组并回显被杀进程的 cmdline；脚本内禁用 pkill/pgrep/killall（测试断言）。仍需临时排查时用 `pgrep -f "字符类"`（如 `[t]3_sweep`），且**同一条命令行其余部分不得出现该字面量**（`git add scripts/xxx.sh` 里的字面量也算）。
+- **写 pidfile 助手时自己又踩两坑（红测试抓到）**：`bash -c '…' arg0 args…` 的 `"$@"` 不含 `$0`，不要再 `shift`；`( cmd & )` 式后台在调用方捕获管道（pytest / `subprocess.run`）时会让调用方等到任务结束才拿到 EOF——用 `setsid --fork`（父立刻返回、子成为会话首进程，pid==pgid==sid）。
+- **回放 obs 的列语义必须取自 replay header（`obs_layout`），不得按位置假设**（第二次：11-21 IL-BC 的 int16 反量化 bug → 11-27 TT-1a 假设 obs col0=速度×60，在 A1 的真实地图回放上 ~70% replay 不符，而按槽位解码再前向与 raw_action 一致 0.883 → 解码对、列语义错）。**结构待建**：`tt_rollout_export.py build` 改为按 header 的 `obs_layout` 取 ego 速度列（交接页 Next）。
+- **内核 `binding.map_cache_preload` 返回的是进程内累计缓存数，不是每次 1**：单测断言 `>= 1`，不要 `== 1`（全套跑时顺序依赖，单跑绿）。
 - **自动链里的相对日期跨午夜必错**（`date -d "05:15"` 解析成当天早上；`tomorrow` 在 00:27 之后变成后天，预算 28h）：截止时刻一律写绝对日期时间，并在启动时回显预算秒数。
 - **别人的进程也能把机器拖死**：lab42 一个 109GB 的 `python -` 把整机可用内存压到 0（ssh 失联 20 分钟），最终 OOM killer 才清掉。多分片前看 `free -g`；自己的分片要能随时砍（按 PID 文件）。
 - **CPU 评测不限线程 = 每进程 40 核**（3 个 G1 评测把负载推到 268/192）：CPU 模式评测一律 `OMP_NUM_THREADS`/torch 线程上限，或排队串行跑。

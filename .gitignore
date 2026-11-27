@@ -236,4 +236,5 @@ artifacts/*
 .scratch/*
 !.scratch/handoff/
 .scratch/handoff/*
+.pids/
 !.scratch/handoff/2026-11-18-dawn-campaign.md

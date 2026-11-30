@@ -24,7 +24,7 @@ ART = ROOT / "artifacts"
 OUT = ART / "index.html"
 
 # 非入口的显式白名单（不叫 index.html 但应进导航）
-NAMED_ENTRIES = ["t7-realmaps-local/density_diag.html"]
+NAMED_ENTRIES = ["t7-realmaps-local/density_diag.html", "t7-realmaps-local/da_audit.html"]
 # 已知的叶子页目录模式（即使叫 index 也可能是深叶——不排除，index 就是入口）
 
 REMOTE_SECTION = [
@@ -51,7 +51,7 @@ def group_of(rel: str) -> str | None:
     if head == "val14-scn-gallery":
         return "diagnosis"
     if head == "t7-realmaps-local":
-        return "diagnosis" if rest == "density_diag.html" else "insim"
+        return "diagnosis" if rest in ("density_diag.html", "da_audit.html") else "insim"
     if head.startswith("render-"):
         return "gallery"
     if head in ("g1", "val14", "onnx"):

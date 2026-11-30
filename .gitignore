@@ -227,6 +227,7 @@ attic/
 # --- 白名单：2026-11-18 DAWN 验收报告及其配套产物（其余 artifacts 仍忽略）---
 !artifacts/
 artifacts/*
+!artifacts/index.html
 !artifacts/2026-11-18-DAWN-REPORT.html
 !artifacts/render-E3-4x/
 !artifacts/render-CHAMP16/

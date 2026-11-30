@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>DA 保真审计</title>
+<style>body{background:#0b0f14;color:#dce4ee;font:13px/1.5 ui-monospace,monospace;margin:40px auto;max-width:820px}
+h1{font-size:16px;color:#9fd3ff} h2{font-size:14px;color:#9fd3ff;margin-top:24px}
+table{border-collapse:collapse;width:100%} th,td{border:1px solid #1a222c;padding:4px 10px;font-size:12px;text-align:right}
+th{color:#8b98a9;background:#0e141b} td.l{text-align:left}
+.v{font-size:15px;font-weight:700;padding:8px 14px;border-radius:6px} .ok{background:#12261a;color:#7ee787}
+.no{background:#2d1113;color:#ff7b72} .mid{background:#2a2211;color:#e3b341} .note{color:#8b98a9;font-size:11px}</style></head><body>
+<h1>可行驶区保真审计 · vegas · L1 失事点联表</h1>
+<div class="v mid">中间带 — off_DA∧on_bin(场景级) 0.0790 ·
+A2b 丢弃率 0.0000</div>
+<h2>探针 B 联表（242 场景 / 36116 帧）</h2>
+<table><tr><th class="l">格子</th><th>点级</th><th>场景级</th></tr><tr><td class='l'>off_da_on_bin</td><td>0.0790</td><td>0.0790</td></tr><tr><td class='l'>off_da_off_bin</td><td>0.0000</td><td>0.0000</td></tr><tr><td class='l'>on_da_off_bin</td><td>0.2326</td><td>0.2326</td></tr><tr><td class='l'>on_da_on_bin</td><td>0.6884</td><td>0.6884</td></tr></table>
+<h2>探针 A</h2>
+<div class="note">A1 lane→baseline 最近距 median 0.000 m（p90 0.000）；
+A2a edge 端点在 DA 栅格内比例 1.0；
+A2b GPKG road-edge(btype=3) 9391 vs bin type-21
+9391（丢 0）</div>
+<h2>Caveats（评审钉死）</h2>
+<div class="note">双盒扫掠是内核 check_segment_crosses_moving_box 的近似：残余低估 off_bin、高估 off_da_on_bin（朝增强偏，非保守）<br>finding：builder 车道宽 = polygon.area/shapely Polygon.length(周长) ≈ 真实半宽（val14_build_city_bins.py:329）——独立上报，未修<br>官方侧 = 4 ego 角 + 0.3m 容差（devkit 同式 g1_metrics.py:91-92）的三层近似：栅格邻域窗（≤0.1m 误差）/车道豁免（距 bin lane 中心线≤widths/2+0.3，对应 devkit 的中心路线豁免）/DA 栅格（devkit 栅格层同源）</div>
+</body></html>

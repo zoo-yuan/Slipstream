@@ -1,0 +1,86 @@
+{
+ "pre_registered": true,
+ "verdict": "weakened",
+ "probe_A": {
+  "a1_lane_to_baseline": {
+   "n": 1085,
+   "median": 1.0897709081856992e-05,
+   "p90": 6.329778325099165e-05
+  },
+  "a2a_edge_on_da_mask": {
+   "n": 600,
+   "on_mask_fraction": 1.0
+  },
+  "a2b_sparsification": {
+   "gpkg_road_edge_rows": 9391,
+   "bin_type21_segments": 9391,
+   "dropped": 0,
+   "drop_rate": 0.0
+  }
+ },
+ "probe_B": {
+  "n_replays": 167,
+  "n_scenes": 167,
+  "ego_inactive_replays": [],
+  "off_da_on_bin_top_scenes": [
+   [
+    "067488f23ef3554a",
+    0.4161073825503356
+   ],
+   [
+    "0e97991aaf6858ae",
+    0.18791946308724833
+   ],
+   [
+    "02a982b22eed53fc",
+    0.0
+   ],
+   [
+    "046372b7fe3253ee",
+    0.0
+   ],
+   [
+    "05b9e0a5a3055aa2",
+    0.0
+   ],
+   [
+    "067e23d0f3495cc2",
+    0.0
+   ],
+   [
+    "0777c61d992a5c04",
+    0.0
+   ],
+   [
+    "0ad8665aace75ef7",
+    0.0
+   ],
+   [
+    "0b0264ea387a59eb",
+    0.0
+   ],
+   [
+    "0b709d67a7b457e3",
+    0.0
+   ]
+  ],
+  "n_frames": 24921,
+  "point": {
+   "off_da_on_bin": 0.0036114120621162874,
+   "off_da_off_bin": 0.0,
+   "on_da_off_bin": 0.5653464949239597,
+   "on_da_on_bin": 0.431042093013924
+  },
+  "scene": {
+   "off_da_on_bin": 0.00361692721938673,
+   "off_da_off_bin": 0.0,
+   "on_da_off_bin": 0.5654144060871545,
+   "on_da_on_bin": 0.43096866669345874
+  }
+ },
+ "caveats": {
+  "sweep_bias": "\u53cc\u76d2\u626b\u63a0\u662f\u5185\u6838 check_segment_crosses_moving_box \u7684\u8fd1\u4f3c\uff1a\u6b8b\u4f59\u4f4e\u4f30 off_bin\u3001\u9ad8\u4f30 off_da_on_bin\uff08\u671d\u589e\u5f3a\u504f\uff0c\u975e\u4fdd\u5b88\uff09",
+  "widths_bug": "finding\uff1abuilder \u8f66\u9053\u5bbd = polygon.area/shapely Polygon.length(\u5468\u957f) \u2248 \u771f\u5b9e\u534a\u5bbd\uff08val14_build_city_bins.py:329\uff09\u2014\u2014\u72ec\u7acb\u4e0a\u62a5\uff0c\u672a\u4fee",
+  "official_semantics": "\u5b98\u65b9\u4fa7 = 4 ego \u89d2 + 0.3m \u5bb9\u5dee\uff08devkit \u540c\u5f0f g1_metrics.py:91-92\uff09\u7684\u4e09\u5c42\u8fd1\u4f3c\uff1a\u6805\u683c\u90bb\u57df\u7a97\uff08\u22640.1m \u8bef\u5dee\uff09/\u8f66\u9053\u8c41\u514d\uff08\u8ddd bin lane \u4e2d\u5fc3\u7ebf\u2264widths/2+0.3\uff0c\u5bf9\u5e94 devkit \u7684\u4e2d\u5fc3\u8def\u7ebf\u8c41\u514d\uff09/DA \u6805\u683c\uff08devkit \u6805\u683c\u5c42\u540c\u6e90\uff09"
+ }
+}

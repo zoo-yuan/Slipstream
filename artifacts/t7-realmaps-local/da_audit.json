@@ -1,0 +1,86 @@
+{
+ "pre_registered": true,
+ "verdict": "intermediate",
+ "probe_A": {
+  "a1_lane_to_baseline": {
+   "n": 1085,
+   "median": 1.0897709081856992e-05,
+   "p90": 6.329778325099165e-05
+  },
+  "a2a_edge_on_da_mask": {
+   "n": 600,
+   "on_mask_fraction": 1.0
+  },
+  "a2b_sparsification": {
+   "gpkg_road_edge_rows": 9391,
+   "bin_type21_segments": 9391,
+   "dropped": 0,
+   "drop_rate": 0.0
+  }
+ },
+ "probe_B": {
+  "n_replays": 242,
+  "n_scenes": 242,
+  "ego_inactive_replays": [],
+  "off_da_on_bin_top_scenes": [
+   [
+    "6b833c4f6ba85107",
+    0.7066666666666667
+   ],
+   [
+    "b7a0f107522e5c85",
+    0.6510067114093959
+   ],
+   [
+    "0ec11905be6357bf",
+    0.6040268456375839
+   ],
+   [
+    "8680af9e56b05175",
+    0.5906040268456376
+   ],
+   [
+    "efdc9b3c63b4521d",
+    0.5838926174496645
+   ],
+   [
+    "ffaf0595e6b15a1d",
+    0.5771812080536913
+   ],
+   [
+    "c158bae7ba995615",
+    0.5637583892617449
+   ],
+   [
+    "4f6461c570d2541d",
+    0.5234899328859061
+   ],
+   [
+    "76555123d9e15f53",
+    0.5133333333333333
+   ],
+   [
+    "df14e7a74f035385",
+    0.5
+   ]
+  ],
+  "n_frames": 36116,
+  "point": {
+   "off_da_on_bin": 0.07896777051722229,
+   "off_da_off_bin": 0.0,
+   "on_da_off_bin": 0.23261158489312217,
+   "on_da_on_bin": 0.6884206445896556
+  },
+  "scene": {
+   "off_da_on_bin": 0.07899772588607243,
+   "off_da_off_bin": 0.0,
+   "on_da_off_bin": 0.23263982102908276,
+   "on_da_on_bin": 0.6883624530848449
+  }
+ },
+ "caveats": {
+  "sweep_bias": "\u53cc\u76d2\u626b\u63a0\u662f\u5185\u6838 check_segment_crosses_moving_box \u7684\u8fd1\u4f3c\uff1a\u6b8b\u4f59\u4f4e\u4f30 off_bin\u3001\u9ad8\u4f30 off_da_on_bin\uff08\u671d\u589e\u5f3a\u504f\uff0c\u975e\u4fdd\u5b88\uff09",
+  "widths_bug": "finding\uff1abuilder \u8f66\u9053\u5bbd = polygon.area/shapely Polygon.length(\u5468\u957f) \u2248 \u771f\u5b9e\u534a\u5bbd\uff08val14_build_city_bins.py:329\uff09\u2014\u2014\u72ec\u7acb\u4e0a\u62a5\uff0c\u672a\u4fee",
+  "official_semantics": "\u5b98\u65b9\u4fa7 = 4 ego \u89d2 + 0.3m \u5bb9\u5dee\uff08devkit \u540c\u5f0f g1_metrics.py:91-92\uff09\u7684\u4e09\u5c42\u8fd1\u4f3c\uff1a\u6805\u683c\u90bb\u57df\u7a97\uff08\u22640.1m \u8bef\u5dee\uff09/\u8f66\u9053\u8c41\u514d\uff08\u8ddd bin lane \u4e2d\u5fc3\u7ebf\u2264widths/2+0.3\uff0c\u5bf9\u5e94 devkit \u7684\u4e2d\u5fc3\u8def\u7ebf\u8c41\u514d\uff09/DA \u6805\u683c\uff08devkit \u6805\u683c\u5c42\u540c\u6e90\uff09"
+ }
+}

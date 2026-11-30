@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
+<title>交互密度诊断 · t0 邻居密度（50m）</title><style>
+body{background:#0b0f14;color:#dce4ee;font:13px/1.5 ui-monospace,monospace;margin:40px auto;max-width:860px;padding:0 20px}
+h1{font-size:16px;color:#9fd3ff} h2{font-size:14px;color:#9fd3ff;margin-top:26px}
+table{border-collapse:collapse;width:100%} th,td{border:1px solid #1a222c;padding:4px 10px;font-size:12px;text-align:right}
+th{color:#8b98a9;background:#0e141b} .v{font-size:15px;font-weight:700;padding:8px 14px;border-radius:6px}
+.ok{background:#12261a;color:#7ee787} .no{background:#2d1113;color:#ff7b72} .mid{background:#2a2211;color:#e3b341}
+.note{color:#8b98a9;font-size:11px} td.l{text-align:left}</style></head><body>
+<h1>交互密度诊断 · val14 t=0 ego 周边邻居密度（50m）</h1>
+<div class="sub note">L3 失败回放三组；主门 = stuck57 vs ctrl24 Mann-Whitney U（预登记）；生成器 scripts/t7_density_diag.py</div>
+<h2>主读数</h2>
+<div class="v no">
+假说削弱 — U=512.5 p=0.07499（方向 stuck<=ctrl，Cliff's δ=-0.25）</div>
+<table><tr><th class="l">组</th><th>n</th><th>t0 密度 p25/p50/p75</th><th>t0 速度 p50 (m/s)</th></tr><tr><td>卡住（E3 推进）</td><td>57</td><td>20.0 / 39.0 / 58.0</td><td>5.2</td></tr><tr><td>对照（L3 失败但推进）</td><td>24</td><td>35.0 / 45.5 / 61.0</td><td>6.8</td></tr><tr><td>双卡（E3 也卡）</td><td>95</td><td>23.5 / 39.0 / 55.5</td><td>3.5</td></tr></table>
+<h2>读数边界（评审钉死）</h2>
+<div class="note">增强 = 与训练密度致因「一致」而非「证据」：t0 密度是 nuPlan 场景属性（对 E3/L3 同场景为常量）；
+场景类型构成仅描述（类型内 n≤3 无统计力）；结论措辞锁定假说增强/削弱/中性，禁「证实」。</div>
+<h2>类型内对比（描述性）</h2>
+<table><tr><th class="l">type</th><th>stuck n</th><th>ctrl n</th><th>stuck t0 p50</th><th>ctrl t0 p50</th></tr>
+<tr><td class='l'>changing_lane</td><td>1</td><td>6</td><td>20.0</td><td>52.0</td></tr><tr><td class='l'>following_lane_with_lead</td><td>3</td><td>1</td><td>18.0</td><td>61.0</td></tr><tr><td class='l'>high_lateral_acceleration</td><td>3</td><td>0</td><td>20.0</td><td>None</td></tr><tr><td class='l'>high_magnitude_speed</td><td>13</td><td>4</td><td>47.0</td><td>41.5</td></tr><tr><td class='l'>low_magnitude_speed</td><td>7</td><td>0</td><td>41.0</td><td>None</td></tr><tr><td class='l'>near_multiple_vehicles</td><td>4</td><td>1</td><td>40.0</td><td>61.0</td></tr><tr><td class='l'>starting_left_turn</td><td>2</td><td>1</td><td>18.5</td><td>61.0</td></tr><tr><td class='l'>starting_right_turn</td><td>0</td><td>1</td><td>None</td><td>15.0</td></tr><tr><td class='l'>starting_straight_traffic_light_intersection_traversal</td><td>10</td><td>2</td><td>25.5</td><td>37.5</td></tr><tr><td class='l'>stationary_in_traffic</td><td>2</td><td>1</td><td>47.5</td><td>20.0</td></tr><tr><td class='l'>stopping_with_lead</td><td>2</td><td>4</td><td>15.5</td><td>43.0</td></tr><tr><td class='l'>traversing_pickup_dropoff</td><td>7</td><td>3</td><td>34.0</td><td>45.0</td></tr><tr><td class='l'>waiting_for_pedestrian_to_cross</td><td>3</td><td>0</td><td>57.0</td><td>None</td></tr>
+</table>
+<div class="note">背景读数（不进门）：CARLA mirror bin 名义 agents/lane 中位 0.1001 vs
+nuPlan 整城 0.005977（数量级差 17×）。</div>
+</body></html>

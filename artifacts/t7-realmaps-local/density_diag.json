@@ -1,0 +1,365 @@
+{
+ "pre_registered": true,
+ "group_rule": {
+  "stuck57": "L3 stuck (making=0 or prog<0.5) AND E3 advancing; explicit list",
+  "ctrl24": "L3 failed replay AND L3 advancing (making=1 and prog>=0.5); explicit list",
+  "bothstuck95": "L3 failed replay, neither advancing; = nons_dir - stuck - ctrl"
+ },
+ "groups": {
+  "stuck57": {
+   "n": 57,
+   "density50_t0": {
+    "p25": 20.0,
+    "p50": 39.0,
+    "p75": 58.0
+   },
+   "t0_speed_mps": {
+    "p25": 1.5957719087600708,
+    "p50": 5.235340595245361,
+    "p75": 10.651589393615723
+   },
+   "frames": {
+    "p25": 149.0,
+    "p50": 149.0,
+    "p75": 150.0
+   },
+   "mean_density30": {
+    "p25": 8.684563758389261,
+    "p50": 13.453333333333333,
+    "p75": 23.40268456375839
+   },
+   "mean_density50": {
+    "p25": 17.166666666666668,
+    "p50": 29.97986577181208,
+    "p75": 44.328859060402685
+   },
+   "mean_density80": {
+    "p25": 29.08053691275168,
+    "p50": 44.666666666666664,
+    "p75": 58.51677852348993
+   },
+   "density50_t1": {
+    "p25": 20.0,
+    "p50": 40.0,
+    "p75": 59.0
+   },
+   "density50_t2": {
+    "p25": 20.0,
+    "p50": 40.0,
+    "p75": 58.0
+   },
+   "density50_t3": {
+    "p25": 20.0,
+    "p50": 39.0,
+    "p75": 59.0
+   }
+  },
+  "ctrl24": {
+   "n": 24,
+   "density50_t0": {
+    "p25": 35.0,
+    "p50": 45.5,
+    "p75": 61.0
+   },
+   "t0_speed_mps": {
+    "p25": 3.9173468351364136,
+    "p50": 6.777083158493042,
+    "p75": 10.073975324630737
+   },
+   "frames": {
+    "p25": 149.0,
+    "p50": 149.0,
+    "p75": 149.0
+   },
+   "mean_density30": {
+    "p25": 12.634228187919462,
+    "p50": 16.738255033557046,
+    "p75": 24.11409395973154
+   },
+   "mean_density50": {
+    "p25": 27.981543624161073,
+    "p50": 38.18791946308725,
+    "p75": 42.65436241610738
+   },
+   "mean_density80": {
+    "p25": 41.58221476510067,
+    "p50": 54.188948545861294,
+    "p75": 58.211409395973156
+   },
+   "density50_t1": {
+    "p25": 35.5,
+    "p50": 45.5,
+    "p75": 61.0
+   },
+   "density50_t2": {
+    "p25": 35.25,
+    "p50": 45.0,
+    "p75": 61.0
+   },
+   "density50_t3": {
+    "p25": 35.5,
+    "p50": 45.0,
+    "p75": 61.0
+   }
+  },
+  "bothstuck95": {
+   "n": 95,
+   "density50_t0": {
+    "p25": 23.5,
+    "p50": 39.0,
+    "p75": 55.5
+   },
+   "t0_speed_mps": {
+    "p25": 0.28512779623270035,
+    "p50": 3.532881021499634,
+    "p75": 6.929444313049316
+   },
+   "frames": {
+    "p25": 149.0,
+    "p50": 149.0,
+    "p75": 149.0
+   },
+   "mean_density30": {
+    "p25": 11.14765100671141,
+    "p50": 15.95973154362416,
+    "p75": 24.304183445190155
+   },
+   "mean_density50": {
+    "p25": 21.076666666666668,
+    "p50": 32.59060402684564,
+    "p75": 44.604026845637584
+   },
+   "mean_density80": {
+    "p25": 31.38454138702461,
+    "p50": 45.52,
+    "p75": 58.15436241610738
+   },
+   "density50_t1": {
+    "p25": 24.5,
+    "p50": 39.0,
+    "p75": 56.5
+   },
+   "density50_t2": {
+    "p25": 24.5,
+    "p50": 39.0,
+    "p75": 57.5
+   },
+   "density50_t3": {
+    "p25": 24.0,
+    "p50": 39.0,
+    "p75": 57.5
+   }
+  }
+ },
+ "mannwhitney_t0_50m": {
+  "u": 512.5,
+  "p": 0.07499409617458717,
+  "direction": "stuck<=ctrl",
+  "cliffs_delta": -0.2507309941520468,
+  "metric": "density50_t0, all tracked objects (types=None)"
+ },
+ "type_caveat": {
+  "issue": "tracked-object type (vehicle/ped/bicycle) is NOT in the replay: c_set_agent_states has no type parameter; planner.py:512 unpacks tp but :515 does not pass it; slot type stays the gigaflow spawn default VEHICLE=1 (drive.h:3134)",
+  "consequence": "vehicle-only filtering is vacuous (== all); the stuck-vs-ctrl gap may include pedestrians/cones. Directional robustness: if stuck scenes carry MORE peds/cones (urban cores), the all-metric already inflates stuck -- the observed stuck<=ctrl gap can only widen under true vehicle-only, so the weakened direction is conservative, not an artifact of the mixing."
+ },
+ "verdict": "weakened",
+ "verdict_caveat": "enhanced = consistent-with-cause, not evidence; t0 density is a nuPlan scene property (constant across E3/L3); type composition descriptive only",
+ "ego_inactive_replays": [],
+ "verification": {
+  "verifier": "council-minimax (fresh context, 2026-11-30)",
+  "rerun_identical": true,
+  "stats_independently_reproduced": "U/p/Cliff's delta hand-recomputed from per-replay dump",
+  "p_fragility_caveat": "p sits at the 0.05 boundary: 3 ctrl replays carry ~2 agents each at the exact 50m boundary; float32 vs float64 rounding flips them (U 512.5->494.5, p 0.075->0.047). Direction (stuck<=ctrl) is unchanged, so the pre-registered verdict (weakened) is robust; only the neutral-vs-weakened distinction would care about p -- and it requires direction positive.",
+  "artifact_gap": "JSON exposes aggregates only; per-replay values should ship as a CSV sidecar next time"
+ },
+ "static": {
+  "role": "background_only",
+  "num_agents_per_env": 80,
+  "per_bin": [
+   {
+    "map": "carla__opendrive__Town01.bin",
+    "lane_count": 269,
+    "agents_per_lane": 0.297398,
+    "group": "carla"
+   },
+   {
+    "map": "carla__opendrive__Town02.bin",
+    "lane_count": 188,
+    "agents_per_lane": 0.425532,
+    "group": "carla"
+   },
+   {
+    "map": "carla__opendrive__Town03.bin",
+    "lane_count": 1093,
+    "agents_per_lane": 0.073193,
+    "group": "carla"
+   },
+   {
+    "map": "carla__opendrive__Town04.bin",
+    "lane_count": 1580,
+    "agents_per_lane": 0.050633,
+    "group": "carla"
+   },
+   {
+    "map": "carla__opendrive__Town05.bin",
+    "lane_count": 1347,
+    "agents_per_lane": 0.059391,
+    "group": "carla"
+   },
+   {
+    "map": "carla__opendrive__Town06.bin",
+    "lane_count": 1164,
+    "agents_per_lane": 0.068729,
+    "group": "carla"
+   },
+   {
+    "map": "carla__opendrive__Town07.bin",
+    "lane_count": 630,
+    "agents_per_lane": 0.126984,
+    "group": "carla"
+   },
+   {
+    "map": "carla__opendrive__Town10HD.bin",
+    "lane_count": 385,
+    "agents_per_lane": 0.207792,
+    "group": "carla"
+   },
+   {
+    "map": "nuplan__sg-one-north.bin",
+    "lane_count": 12395,
+    "agents_per_lane": 0.006454,
+    "group": "nuplan"
+   },
+   {
+    "map": "nuplan__us-ma-boston.bin",
+    "lane_count": 14549,
+    "agents_per_lane": 0.005499,
+    "group": "nuplan"
+   },
+   {
+    "map": "nuplan__us-nv-las-vegas-strip.bin",
+    "lane_count": 16908,
+    "agents_per_lane": 0.004731,
+    "group": "nuplan"
+   },
+   {
+    "map": "nuplan__us-pa-pittsburgh-hazelwood.bin",
+    "lane_count": 4886,
+    "agents_per_lane": 0.016373,
+    "group": "nuplan"
+   }
+  ],
+  "carla_median": 0.1000885,
+  "nuplan_median": 0.0059765,
+  "lane_source": "len(bin.roads)",
+  "caveat": "\u540d\u4e49\u5bc6\u5ea6\u4e0a\u754c\u8fd1\u4f3c\uff08agents \u7a7a\u95f4\u5206\u5e03\u4e0d\u5747\u5300\u3001bin \u7c92\u5ea6\u4f2a\u5f71\uff1a\u6574\u57ce vs mirror bin \u8f66\u9053\u6570\u5dee\u53ef\u8fbe\u6570\u767e\u500d\uff09\uff0c\u4e0d\u53c2\u4e0e\u5224\u5b9a\u95e8\uff1bv1 \u7684 \u00f75 \u95e8\u5df2\u5e9f\u9664"
+ },
+ "by_type": {
+  "changing_lane": {
+   "stuck_n": 1,
+   "ctrl_n": 6,
+   "stuck_t0_p50": 20.0,
+   "ctrl_t0_p50": 52.0
+  },
+  "following_lane_with_lead": {
+   "stuck_n": 3,
+   "ctrl_n": 1,
+   "stuck_t0_p50": 18.0,
+   "ctrl_t0_p50": 61.0
+  },
+  "high_lateral_acceleration": {
+   "stuck_n": 3,
+   "ctrl_n": 0,
+   "stuck_t0_p50": 20.0,
+   "ctrl_t0_p50": null
+  },
+  "high_magnitude_speed": {
+   "stuck_n": 13,
+   "ctrl_n": 4,
+   "stuck_t0_p50": 47.0,
+   "ctrl_t0_p50": 41.5
+  },
+  "low_magnitude_speed": {
+   "stuck_n": 7,
+   "ctrl_n": 0,
+   "stuck_t0_p50": 41.0,
+   "ctrl_t0_p50": null
+  },
+  "near_multiple_vehicles": {
+   "stuck_n": 4,
+   "ctrl_n": 1,
+   "stuck_t0_p50": 40.0,
+   "ctrl_t0_p50": 61.0
+  },
+  "starting_left_turn": {
+   "stuck_n": 2,
+   "ctrl_n": 1,
+   "stuck_t0_p50": 18.5,
+   "ctrl_t0_p50": 61.0
+  },
+  "starting_right_turn": {
+   "stuck_n": 0,
+   "ctrl_n": 1,
+   "stuck_t0_p50": null,
+   "ctrl_t0_p50": 15.0
+  },
+  "starting_straight_traffic_light_intersection_traversal": {
+   "stuck_n": 10,
+   "ctrl_n": 2,
+   "stuck_t0_p50": 25.5,
+   "ctrl_t0_p50": 37.5
+  },
+  "stationary_in_traffic": {
+   "stuck_n": 2,
+   "ctrl_n": 1,
+   "stuck_t0_p50": 47.5,
+   "ctrl_t0_p50": 20.0
+  },
+  "stopping_with_lead": {
+   "stuck_n": 2,
+   "ctrl_n": 4,
+   "stuck_t0_p50": 15.5,
+   "ctrl_t0_p50": 43.0
+  },
+  "traversing_pickup_dropoff": {
+   "stuck_n": 7,
+   "ctrl_n": 3,
+   "stuck_t0_p50": 34.0,
+   "ctrl_t0_p50": 45.0
+  },
+  "waiting_for_pedestrian_to_cross": {
+   "stuck_n": 3,
+   "ctrl_n": 0,
+   "stuck_t0_p50": 57.0,
+   "ctrl_t0_p50": null
+  }
+ },
+ "type_composition": {
+  "stuck57": {
+   "changing_lane": 1,
+   "following_lane_with_lead": 3,
+   "high_lateral_acceleration": 3,
+   "high_magnitude_speed": 13,
+   "low_magnitude_speed": 7,
+   "near_multiple_vehicles": 4,
+   "starting_left_turn": 2,
+   "starting_straight_traffic_light_intersection_traversal": 10,
+   "stationary_in_traffic": 2,
+   "stopping_with_lead": 2,
+   "traversing_pickup_dropoff": 7,
+   "waiting_for_pedestrian_to_cross": 3
+  },
+  "ctrl24": {
+   "changing_lane": 6,
+   "following_lane_with_lead": 1,
+   "high_magnitude_speed": 4,
+   "near_multiple_vehicles": 1,
+   "starting_left_turn": 1,
+   "starting_right_turn": 1,
+   "starting_straight_traffic_light_intersection_traversal": 2,
+   "stationary_in_traffic": 1,
+   "stopping_with_lead": 4,
+   "traversing_pickup_dropoff": 3
+  }
+ }
+}

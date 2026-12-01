@@ -50,3 +50,7 @@
 - **别人的进程也能把机器拖死**：lab42 一个 109GB 的 `python -` 把整机可用内存压到 0（ssh 失联 20 分钟），最终 OOM killer 才清掉。多分片前看 `free -g`；自己的分片要能随时砍（按 PID 文件）。
 - **CPU 评测不限线程 = 每进程 40 核**（3 个 G1 评测把负载推到 268/192）：CPU 模式评测一律 `OMP_NUM_THREADS`/torch 线程上限，或排队串行跑。
 - **GPU 驱动降级的形态**：nvidia-smi 先报 Unknown Error，已有 CUDA 上下文继续跑完，新进程先还能建、十几分钟后全部失败——发现 Unknown Error 的那一刻就该把后续训练切到备机；跨机 CARLA 评测实测一致（E3 clean 5.338 vs 5.323），可直比。
+- **单引号 `bash -c '…'` 里不得再嵌带单引号的代码**（awk `'NR==2{…}'` 把外层字符串截断 → 4 个 val14 秒挂、白等 6 小时才在 launch.log 的残句里看出来）：嵌套命令一律拆独立脚本传参（`l3s_val14_run.sh` 的由来）；教训本应在 b3a16d5 当天入账，欠账三天。
+- **跨 lane 部署的脚本不得硬编码别的 LANE 路径**（`l3s_val14_queue.sh` 硬编码 l3sweep → l4mix 的队列调到旧版 run，两轮 val14 全挂在旧默认 env 上，排障绕了四小时才到 queue:6）：脚本引用同 lane 资源一律 `$(dirname "$0")/..` 自推导；修完要在「调用方 lane」而不只是「被调方 lane」部署。
+- **回放的 agent 标志位语义随模式翻转（第三次，已部分结构化）**：gigaflow 训练回放对手 active=1/removed=0；val14 cosim 回放对手 active=0/removed=1（planner.py:499「streamed from nuPlan, never simulated here」），且 type 位是 spawn 默认 VEHICLE（`c_set_agent_states` 无 type 参数）——t7_density_diag 的 smoke 测试抓住（真实回放断言 >0 而非手搓数组）。跨模式读回放先核 `agent_i32` 语义（引证已入 da-fidelity 提案 v3 与 t7_density_diag 注释）。
+- **共享数据资产会被外部静默变动**（val 库：11-27 13 个 malformed → 12-01 删 204 db + val_good 全成 129 字节空壳，同机用户的重建在半路）：跑评测前先「分母先量」——数 db 文件在不在、空壳多大；读数 coverage 差（102/255）第一反应查数据而不是查自己。

@@ -1,0 +1,13 @@
+{
+  "map": "us-ma-boston",
+  "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/val14/bins_da/nuplan__us-ma-boston.bin",
+  "n_type21_in_bin": 9600,
+  "R_m": 0.75,
+  "da_boundary_len_m": 68364.04022832635,
+  "covered_len_m": 68364.04022832635,
+  "uncovered_len_m": 0.0,
+  "uncovered_fraction": 0.0,
+  "threshold": 0.01,
+  "verdict": "PASS",
+  "worst_uncovered_runs_top5": []
+}

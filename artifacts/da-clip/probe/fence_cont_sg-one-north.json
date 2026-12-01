@@ -1,0 +1,13 @@
+{
+  "map": "sg-one-north",
+  "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/val14/bins_da/nuplan__sg-one-north.bin",
+  "n_type21_in_bin": 7925,
+  "R_m": 0.75,
+  "da_boundary_len_m": 49195.48075686466,
+  "covered_len_m": 49195.48075686466,
+  "uncovered_len_m": 0.0,
+  "uncovered_fraction": 0.0,
+  "threshold": 0.01,
+  "verdict": "PASS",
+  "worst_uncovered_runs_top5": []
+}

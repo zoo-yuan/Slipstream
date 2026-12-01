@@ -1,0 +1,13 @@
+{
+  "map": "us-pa-pittsburgh-hazelwood",
+  "bin": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/val14/bins_da/nuplan__us-pa-pittsburgh-hazelwood.bin",
+  "n_type21_in_bin": 3305,
+  "R_m": 0.75,
+  "da_boundary_len_m": 26989.091712300262,
+  "covered_len_m": 26989.091712300262,
+  "uncovered_len_m": 0.0,
+  "uncovered_fraction": 0.0,
+  "threshold": 0.01,
+  "verdict": "PASS",
+  "worst_uncovered_runs_top5": []
+}

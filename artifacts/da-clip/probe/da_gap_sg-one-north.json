@@ -1,0 +1,56 @@
+{
+  "map": "sg-one-north",
+  "eps_m": 1.0,
+  "near_lane_m": 5.0,
+  "P1": {
+    "da_boundary_len_m": 49195.4807568647,
+    "type3_len_m": 119178.86395756698,
+    "type3_entities": 7699,
+    "covered_len_m": 9842.60129797128,
+    "gap_full_len_m": 39352.879458893396,
+    "gap_full_fraction": 0.7999287506383831,
+    "gap_near_lane_len_m": 39089.26856283528,
+    "gap_near_lane_fraction": 0.794570313399789
+  },
+  "P1b": {
+    "ring_vertex_dist_to_b3": {
+      "n": 16119,
+      "p50": 3.0539956825912227,
+      "p90": 20.467490738841434,
+      "max": 124.09260785523922
+    }
+  },
+  "P2": {
+    "variant_full": {
+      "entities": 2390,
+      "vertices": 8701
+    },
+    "variant_near_lane": {
+      "entities": 2386,
+      "vertices": 8687
+    }
+  },
+  "P3": {
+    "n_lanes": 2736,
+    "baseline_total_m": 63074.62815907257,
+    "baseline_outside_da_m": 0.0,
+    "baseline_outside_da_fraction": 0.0,
+    "baseline_outside_da_gt05_m": 0.0,
+    "baseline_outside_da_gt05_fraction": 0.0,
+    "lanes_with_gt1m_deep_out": 0
+  },
+  "P4": {
+    "surface_total_m2": 108695.25113240542,
+    "surface_outside_da_m2": 0.00549821143451123,
+    "surface_outside_da_fraction": 5.05837318303232e-08
+  },
+  "P5": {
+    "cell_cap": 64,
+    "old_max_cell_load": 35,
+    "variant_full_max_cell_load": 35,
+    "variant_near_max_cell_load": 35,
+    "old_total_load": 43612,
+    "variant_full_total_load": 49150,
+    "variant_near_total_load": 49141
+  }
+}

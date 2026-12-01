@@ -1,0 +1,65 @@
+{
+  "map": "us-nv-las-vegas-strip",
+  "eps_m": 1.0,
+  "near_lane_m": 5.0,
+  "P1": {
+    "da_boundary_len_m": 62941.91376709219,
+    "type3_len_m": 289884.45439244696,
+    "type3_entities": 9391,
+    "covered_len_m": 19812.89970190227,
+    "gap_full_len_m": 43129.01406518999,
+    "gap_full_fraction": 0.6852192995717118,
+    "gap_near_lane_len_m": 42575.29358546699,
+    "gap_near_lane_fraction": 0.6764219744415614
+  },
+  "P1b": {
+    "ring_vertex_dist_to_b3": {
+      "n": 24263,
+      "p50": 0.388091337874684,
+      "p90": 17.223365831820814,
+      "max": 165.45685319124655
+    }
+  },
+  "P2": {
+    "variant_full": {
+      "entities": 2250,
+      "vertices": 7504
+    },
+    "variant_near_lane": {
+      "entities": 2231,
+      "vertices": 7398
+    }
+  },
+  "P3": {
+    "n_lanes": 4583,
+    "baseline_total_m": 149264.2245613995,
+    "baseline_outside_da_m": 0.0,
+    "baseline_outside_da_fraction": 0.0,
+    "baseline_outside_da_gt05_m": 0.0,
+    "baseline_outside_da_gt05_fraction": 0.0,
+    "lanes_with_gt1m_deep_out": 0
+  },
+  "P4": {
+    "surface_total_m2": 246472.3251789517,
+    "surface_outside_da_m2": 4.51651274354466,
+    "surface_outside_da_fraction": 1.8324624236272522e-05
+  },
+  "P6": {
+    "n_lanes_measured": 4583,
+    "occupation_zone_outside_da": 2541,
+    "clearance_p1_m": 0.0,
+    "clearance_p5_m": 0.0,
+    "clearance_p50_m": 0.0,
+    "clearance_min_m": 0.0,
+    "note": "\u4f59\u91cf = DA \u8fb9\u754c\u5230 lane \u5360\u7528\u533a\uff08\u57fa\u7ebf\u00b1width+1m\uff09\u7684\u6700\u77ed\u8ddd\uff1b0 = \u5360\u7528\u533a\u5df2\u51fa DA\uff1b\u6805\u680f\u8d34\u8fb9\u754c\u65f6\u4f59\u91cf\u5373\u8ddf\u8f66\u89e6\u53d1\u4f59\u91cf"
+  },
+  "P5": {
+    "cell_cap": 64,
+    "old_max_cell_load": 514,
+    "variant_full_max_cell_load": 514,
+    "variant_near_max_cell_load": 514,
+    "old_total_load": 1046074,
+    "variant_full_total_load": 1051328,
+    "variant_near_total_load": 1051241
+  }
+}

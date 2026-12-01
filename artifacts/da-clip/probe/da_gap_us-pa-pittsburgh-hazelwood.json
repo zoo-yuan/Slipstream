@@ -1,0 +1,65 @@
+{
+  "map": "us-pa-pittsburgh-hazelwood",
+  "eps_m": 1.0,
+  "near_lane_m": 5.0,
+  "P1": {
+    "da_boundary_len_m": 26989.091712300233,
+    "type3_len_m": 56988.033782663355,
+    "type3_entities": 3236,
+    "covered_len_m": 3209.590797493133,
+    "gap_full_len_m": 23779.50091480713,
+    "gap_full_fraction": 0.88107822109366,
+    "gap_near_lane_len_m": 23566.107809093857,
+    "gap_near_lane_fraction": 0.8731715783659976
+  },
+  "P1b": {
+    "ring_vertex_dist_to_b3": {
+      "n": 7736,
+      "p50": 14.446448814894541,
+      "p90": 98.92919315463183,
+      "max": 359.0652161153196
+    }
+  },
+  "P2": {
+    "variant_full": {
+      "entities": 932,
+      "vertices": 4023
+    },
+    "variant_near_lane": {
+      "entities": 924,
+      "vertices": 3971
+    }
+  },
+  "P3": {
+    "n_lanes": 962,
+    "baseline_total_m": 32655.352800087687,
+    "baseline_outside_da_m": 1.1641532182693481e-10,
+    "baseline_outside_da_fraction": 3.564969043195338e-15,
+    "baseline_outside_da_gt05_m": 0.0,
+    "baseline_outside_da_gt05_fraction": 0.0,
+    "lanes_with_gt1m_deep_out": 0
+  },
+  "P4": {
+    "surface_total_m2": 60325.09595449918,
+    "surface_outside_da_m2": 3.260877403766169,
+    "surface_outside_da_fraction": 5.405507197577803e-05
+  },
+  "P6": {
+    "n_lanes_measured": 962,
+    "occupation_zone_outside_da": 622,
+    "clearance_p1_m": 0.0,
+    "clearance_p5_m": 0.0,
+    "clearance_p50_m": 0.0,
+    "clearance_min_m": 0.0,
+    "note": "\u4f59\u91cf = DA \u8fb9\u754c\u5230 lane \u5360\u7528\u533a\uff08\u57fa\u7ebf\u00b1width+1m\uff09\u7684\u6700\u77ed\u8ddd\uff1b0 = \u5360\u7528\u533a\u5df2\u51fa DA\uff1b\u6805\u680f\u8d34\u8fb9\u754c\u65f6\u4f59\u91cf\u5373\u8ddf\u8f66\u89e6\u53d1\u4f59\u91cf"
+  },
+  "P5": {
+    "cell_cap": 64,
+    "old_max_cell_load": 585,
+    "variant_full_max_cell_load": 585,
+    "variant_near_max_cell_load": 585,
+    "old_total_load": 202544,
+    "variant_full_total_load": 205635,
+    "variant_near_total_load": 205591
+  }
+}

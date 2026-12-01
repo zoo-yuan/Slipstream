@@ -1,0 +1,56 @@
+{
+  "map": "us-ma-boston",
+  "eps_m": 1.0,
+  "near_lane_m": 5.0,
+  "P1": {
+    "da_boundary_len_m": 68364.04022832644,
+    "type3_len_m": 176484.36618039606,
+    "type3_entities": 9342,
+    "covered_len_m": 8807.608863311347,
+    "gap_full_len_m": 59556.431365015196,
+    "gap_full_fraction": 0.8711660569811988,
+    "gap_near_lane_len_m": 55510.33139205851,
+    "gap_near_lane_fraction": 0.8119814336113208
+  },
+  "P1b": {
+    "ring_vertex_dist_to_b3": {
+      "n": 17465,
+      "p50": 2.7644107514398994,
+      "p90": 29.371034147515847,
+      "max": 109.71789063101653
+    }
+  },
+  "P2": {
+    "variant_full": {
+      "entities": 2614,
+      "vertices": 9666
+    },
+    "variant_near_lane": {
+      "entities": 2503,
+      "vertices": 9157
+    }
+  },
+  "P3": {
+    "n_lanes": 3019,
+    "baseline_total_m": 81919.11003279604,
+    "baseline_outside_da_m": 7.566995918750763e-10,
+    "baseline_outside_da_fraction": 9.237155916026603e-15,
+    "baseline_outside_da_gt05_m": 0.0,
+    "baseline_outside_da_gt05_fraction": 0.0,
+    "lanes_with_gt1m_deep_out": 0
+  },
+  "P4": {
+    "surface_total_m2": 157557.96510827076,
+    "surface_outside_da_m2": 9.7696442435256,
+    "surface_outside_da_fraction": 6.2006666796008e-05
+  },
+  "P5": {
+    "cell_cap": 64,
+    "old_max_cell_load": 53,
+    "variant_full_max_cell_load": 53,
+    "variant_near_max_cell_load": 53,
+    "old_total_load": 58227,
+    "variant_full_total_load": 64008,
+    "variant_near_total_load": 63675
+  }
+}

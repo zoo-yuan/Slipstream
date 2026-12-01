@@ -53,8 +53,10 @@ def main():
     t0 = time.time()
     for i, db in enumerate(dbs):
         try:
-            rows = get_scenarios_from_db(str(db), want, None, None)
+            rows = list(get_scenarios_from_db(str(db), want, None, None))
         except Exception as e:  # a db can still fail under the loader; report, don't abort
+            # get_scenarios_from_db is a generator: iterate INSIDE the try (2026-12-01,
+            # retry-3 scan died at db 147 because the sqlite error fires at for-row time)
             print(f"[{i+1}/{len(dbs)}] {db.name}: LOADER ERROR {e}", file=sys.stderr)
             continue
         hit = 0

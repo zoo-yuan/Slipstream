@@ -59,6 +59,22 @@ MIN_LANE_WIDTH_M = 0.5
 MAX_LANE_WIDTH_M = 50.0  # drive/constants.h MAX_LANE_WIDTH_M; the loader rejects wider
 FALLBACK_LANE_WIDTH_M = 3.7  # drive/constants.h LANE_WIDTH, the no-widths-section default
 
+# DA 裁剪（2026-12-01 ADR-0014 处方，提案 .scratch/proposals/da-clip-combined-arm-proposal.md
+# v2.1，双评审过门）：官方 DA = road_segments ∪ intersections ∪ generic_drivable_areas ∪
+# carpark_areas（devkit nuplan_map.py:432-446）；官方 metric = ego 四角逐角 + 0.3 m 容差
+# + 路线豁免（drivable_area_compliance.py:46-100）。栅栏 = DA 并集边界未被 type-3 路沿线
+# 覆盖的部分，作为 ROAD_EDGE_BOUNDARY（21）发射，封死「开口铺面溜出 DA」的泄露。
+# 容差栈（预登记）：eps ≤ 门① R = margin+0.25；接缝外延 ≤2ε；margin≥弦偏差时零内侵。
+DA_CLIP_SEG_LEN_M = 25.0   # ring 切段长：DA 并集可能只溶成几个巨多边形（vegas=3），
+                            # 逐 ring 局部化会拿半城候选集；切段后候选集必然小（探针 v3 教训）
+DA_CLIP_EPS_M = 0.25        # dedup 距离（从 offset 环量）= 门① R − margin：b3 在门半径内
+                            # 才准 dedup——两坐标系一致（2026-12-01 门① boston 1.06% FAIL
+                            # 的根因：v1 eps=0.5 从 offset 环量，b3 距边界 0.76-1.0 m 的段
+                            # 被误 dedup；门不挪，修构造）
+DA_CLIP_MARGIN_M = 0.5     # 栅栏自 DA 边界外推（P6 预登记规则触发：外贴边 lane 保护）
+DA_CLIP_DECIMATE_MIN_SEG_M = 2.0   # 栅栏密 decimate（统一 5m/15° 会让连续缓弯漂出
+DA_CLIP_DECIMATE_TURN_DEG = 4.0    # 0.25 m 预算；弦漂 ≤~0.1 m，实测入 fingerprint）
+
 # GPKG stop_polygon_type_fid (devkit StopLineType) -> PufferDrive traffic control type.
 # TURN_STOP zones export as stop signs, matching the planner config's comment on them.
 STOP_POLYGON_TYPE_TO_TRAFFIC = {1: TRAFFIC_TYPE_STOP_SIGN, 2: TRAFFIC_TYPE_LIGHT, 3: TRAFFIC_TYPE_STOP_SIGN, 4: TRAFFIC_TYPE_YIELD_SIGN}
@@ -176,6 +192,11 @@ def cell_segment_load(road_elements, cell_m=5.0):
     return load
 
 
+# DA 栅栏再抽稀阶梯（热 cell 里的栅栏实体先降密度而非整条丢弃——连续性优先；
+# 3.5 m/8° 弦漂 ~0.15 m 在 R−margin=0.25 m 预算内）
+DA_CLIP_REDDECIMATE_LADDER = ((3.5, 8.0), (5.0, 15.0))
+
+
 def thin_extras_to_cell_cap(road_elements, cap=64, cell_m=5.0, max_rounds=10):
     """Second-stage guarantee: after decimation, any cell still over `cap` loses
     whole NON-LANE entities (boundaries/lines/crosswalks -- lanes are graph nodes and
@@ -214,6 +235,36 @@ def thin_extras_to_cell_cap(road_elements, cap=64, cell_m=5.0, max_rounds=10):
                 "thinning cannot fix this -- reduce lane count or raise the cap consciously")
         victim = max(contrib, key=lambda k: contrib[k])
         kind = els[victim].get("kind", els[victim].get("type"))
+        if kind != "da_clip_edge":
+            # 新来者让位（2026-12-01 sg 实测丢 1 条原始 b3 后加）：热 cell 里还有
+            # 可再抽稀的栅栏实体时，先降栅栏密度，不挤掉原住民 b3。
+            fence_yield = None
+            for idx, e in enumerate(els):
+                if e.get("kind") != "da_clip_edge":
+                    continue
+                if int(e.get("_redci", 0)) >= len(DA_CLIP_REDDECIMATE_LADDER):
+                    continue
+                xyi = np.asarray(e["xy"], dtype=np.float64).reshape(-1, 2)
+                if len(xyi) < 2:
+                    continue
+                midi = (xyi[:-1] + xyi[1:]) / 2.0
+                csi = np.floor(midi / cell_m).astype(int)
+                if any((int(cx), int(cy)) in hot for cx, cy in zip(csi[:, 0], csi[:, 1])):
+                    fence_yield = idx
+                    break
+            if fence_yield is not None:
+                victim = fence_yield
+                kind = "da_clip_edge"
+        if kind == "da_clip_edge":
+            stage = int(els[victim].get("_redci", 0))
+            if stage < len(DA_CLIP_REDDECIMATE_LADDER):
+                ms, td = DA_CLIP_REDDECIMATE_LADDER[stage]
+                els[victim]["xy"] = decimate_polyline(
+                    np.asarray(els[victim]["xy"], dtype=np.float64), min_seg_m=ms, turn_deg=td)
+                els[victim]["_redci"] = stage + 1
+                key = f"redcimated_da_clip_edge_s{stage}"
+                dropped[key] = dropped.get(key, 0) + 1
+                continue
         dropped[str(kind)] = dropped.get(str(kind), 0) + 1
         dropped["total"] += 1
         del els[victim]
@@ -236,6 +287,11 @@ def build_city_bin(road_elements, traffic, out_path, scenario_id, origin=None, d
     lane_positions = [i for i, e in enumerate(road_elements) if "exits" in e]
     if decimate:
         for e in road_elements:
+            # da_clip_edge 已在 da_clip_gap_entities 里密 decimate（2 m/4°）；这里的统一
+            # 5 m/15° 会在缓弯上把它漂出连续性门预算——跳过（字节回归不受影响：旧路径
+            # 无 da_clip_edge 元素）。
+            if e.get("kind") == "da_clip_edge":
+                continue
             e["xy"] = decimate_polyline(e["xy"])
     if cell_cap:
         road_elements, thin_stats = thin_extras_to_cell_cap(road_elements, cap=cell_cap)
@@ -401,6 +457,203 @@ def gpkg_extra_roads(layers):
     return extra
 
 
+# ---------------------------------------------------------------------------
+# DA 裁剪纯几何层（提案 v2.1 §2.2；shapely 依赖隔离在函数内，本地无 shapely 时可导入）
+# ---------------------------------------------------------------------------
+def _split_ring_xy(xy, seg_len=DA_CLIP_SEG_LEN_M):
+    """Ring 坐标 -> ~seg_len 米连续段（保留原顶点，只在顶点处下刀）。纯 numpy，可单测。"""
+    xy = np.asarray(xy, dtype=np.float64).reshape(-1, 2)
+    if len(xy) < 2:
+        return []
+    pieces = []
+    start = 0
+    acc = 0.0
+    for i in range(len(xy) - 1):
+        acc += float(np.hypot(*(xy[i + 1] - xy[i])))
+        if acc >= seg_len:
+            pieces.append(xy[start:i + 2])
+            start = i + 1
+            acc = 0.0
+    if start < len(xy) - 1:
+        tail = xy[start:]
+        if pieces and len(tail) < 3 and np.hypot(*(tail[-1] - tail[0])) < seg_len:
+            pieces[-1] = np.concatenate([pieces[-1], tail[1:]])
+        else:
+            pieces.append(tail)
+    return [p for p in pieces if len(p) >= 2]
+
+
+def _extend_run_ends(xy, ext_m):
+    """折线两端各沿切向外延 ext_m（接缝闭合：栅栏端点伸进 type-3 覆盖区）。纯 numpy。"""
+    xy = np.asarray(xy, dtype=np.float64).reshape(-1, 2)
+    if len(xy) < 2 or ext_m <= 0.0:
+        return xy
+    d0 = xy[0] - xy[1]
+    n0 = float(np.hypot(*d0))
+    d1 = xy[-1] - xy[-2]
+    n1 = float(np.hypot(*d1))
+    out = xy
+    if n1 > 1e-9:
+        out = np.vstack([out, xy[-1] + d1 / n1 * ext_m])
+    if n0 > 1e-9:
+        out = np.vstack([xy[0] + d0 / n0 * ext_m, out])
+    return out
+
+
+def da_clip_gap_entities(da_geoms, b3_geoms, eps_m=DA_CLIP_EPS_M,
+                         seg_len_m=DA_CLIP_SEG_LEN_M, margin_m=DA_CLIP_MARGIN_M):
+    """官方 DA 并集边界减去 type-3 已封边部分 -> ROAD_EDGE_BOUNDARY 实体（提案 v2.1 §2.2）。
+
+    输入：da_geoms = DA 4 层几何（shapely polygon）；b3_geoms = 既有物理路沿线
+    （shapely LineString）。输出 (entities, stats)：entities=[{"xy", "type": 21,
+    "kind": "da_clip_edge"}]，decimate/thin 由 build_city_bin 下游统一处理。
+
+    算法：并集 -> （margin>0 时外推 buffer）-> rings 切 ~seg_len 段 -> 段级 STRtree
+    dedup（不做全城 buffer，探针 v1/v2 死因）-> 逐 ring 依序合并相接 gap 段（闭环不外延，
+    开环两端外延 ≤eps 消 1 m 接缝）-> 实体。容差栈见模块常量注释。"""
+    import shapely
+    from shapely import STRtree
+    from shapely.geometry import LineString
+    from shapely.ops import unary_union
+
+    da_union = unary_union(list(da_geoms))
+    if margin_m > 0.0:
+        offset_union = da_union.buffer(margin_m)
+    else:
+        offset_union = da_union
+    da_polys = list(da_union.geoms) if hasattr(da_union, "geoms") else [da_union]
+    offset_polys = list(offset_union.geoms) if hasattr(offset_union, "geoms") else [offset_union]
+    b3_lines = [g for g in b3_geoms if g is not None and not g.is_empty]
+    b3_tree = STRtree(b3_lines) if b3_lines else None
+
+    da_boundary_len = 0.0
+    covered_len = 0.0
+    gap_len = 0.0
+    entities = []
+
+    def _emit_ring(ring_xy, dedup_eps, ref_tree, ref_lines):
+        """一个 ring：切段 -> 段级差集（细粒度，非整段判定）-> 依序合并 gap 段 -> runs。"""
+        runs = []
+        for piece_xy in _split_ring_xy(ring_xy, seg_len=seg_len_m):
+            piece = LineString(piece_xy)
+            if ref_tree is not None:
+                try:
+                    cand_idx = ref_tree.query(piece, predicate="dwithin", distance=dedup_eps)
+                except TypeError:
+                    cand_idx = ref_tree.query(piece.buffer(dedup_eps + 5.0))
+                local_ref = unary_union([ref_lines[i] for i in cand_idx]) if len(cand_idx) else None
+                gap = piece.difference(local_ref.buffer(dedup_eps)) if local_ref is not None else piece
+            else:
+                gap = piece
+            parts = list(shapely.get_parts(gap.geoms)) if hasattr(gap, "geoms") else (
+                [gap] if not gap.is_empty else [])
+            for g in parts:
+                if g.geom_type != "LineString" or g.length < 1e-3:
+                    continue
+                gxy = np.asarray(g.coords, dtype=np.float64)
+                if len(gxy) < 2:
+                    continue
+                if runs and np.allclose(runs[-1][-1], gxy[0], atol=1e-6):
+                    runs[-1] = np.vstack([runs[-1], gxy[1:]])
+                else:
+                    runs.append(gxy)
+        if len(runs) >= 2 and np.allclose(runs[0][0], runs[-1][-1], atol=1e-6):
+            runs[0] = np.vstack([runs[-1], runs[0][1:]])
+            runs.pop()
+        return runs
+
+    def _runs_to_entities(runs, extend_eps):
+        out = []
+        for run_xy in runs:
+            closed = np.allclose(run_xy[0], run_xy[-1], atol=1e-6)
+            run_xy = decimate_polyline(run_xy, min_seg_m=DA_CLIP_DECIMATE_MIN_SEG_M,
+                                       turn_deg=DA_CLIP_DECIMATE_TURN_DEG)
+            if len(run_xy) < 2:
+                continue
+            xy = run_xy if closed else _extend_run_ends(run_xy, extend_eps)
+            out.append({"xy": xy, "type": int(ROAD_EDGE_BOUNDARY), "kind": "da_clip_edge"})
+        return out
+
+    # --- 第一遍：offset 边界（margin 外推）vs b3 dedup ---
+    for poly in offset_polys:
+        for ring in [poly.exterior] + list(poly.interiors):
+            xy = np.asarray(ring.coords, dtype=np.float64)
+            if len(xy) < 4:
+                continue
+            da_boundary_len += _lane_lengths(xy)
+            for piece_xy in _split_ring_xy(xy, seg_len=seg_len_m):
+                piece = LineString(piece_xy)
+                if b3_tree is not None:
+                    try:
+                        cand_idx = b3_tree.query(piece, predicate="dwithin", distance=eps_m)
+                    except TypeError:
+                        cand_idx = b3_tree.query(piece.buffer(eps_m + 5.0))
+                    local_b3 = unary_union([b3_lines[i] for i in cand_idx]) if len(cand_idx) else None
+                    gap = piece.difference(local_b3.buffer(eps_m)) if local_b3 is not None else piece
+                else:
+                    gap = piece
+                covered_len += piece.length - gap.length
+                gap_len += gap.length
+            for e in _runs_to_entities(_emit_ring(xy, eps_m, b3_tree, b3_lines), eps_m):
+                entities.append(e)
+
+    # --- 第二遍：buffer(margin) 会吞掉窄于 2*margin 的凹口/刺状突出，其 rim 距 offset
+    # 边界可远超 R（boston 725 m 实测）——原始环上未被（offset 边界 ∪ b3）覆盖的段
+    # （细粒度差集，非整段判定），按 margin=0 原位补栅栏（官方角判对齐）。---
+    pass2_len = 0.0
+    pass2_entities = 0
+    if margin_m > 0.0:
+        R = margin_m + 0.25
+        cover_lines = []
+        for p in offset_polys:
+            cover_lines.append(LineString(p.exterior))
+            for h in p.interiors:
+                cover_lines.append(LineString(h))
+        cover_lines = cover_lines + b3_lines
+        cover_tree = STRtree(cover_lines) if cover_lines else None
+        for poly in da_polys:
+            for ring in [poly.exterior] + list(poly.interiors):
+                xy = np.asarray(ring.coords, dtype=np.float64)
+                if len(xy) < 4:
+                    continue
+                runs = _emit_ring(xy, R, cover_tree, cover_lines)
+                if not runs:
+                    continue
+                pass2_len += float(sum(_lane_lengths(r) for r in runs))
+                for e in _runs_to_entities(runs, eps_m):
+                    entities.append(e)
+                    pass2_entities += 1
+
+    stats = {
+        "da_boundary_len_m": float(da_boundary_len),
+        "covered_len_m": float(covered_len),
+        "gap_len_m": float(gap_len),
+        "n_entities": len(entities),
+        "n_vertices": int(sum(len(e["xy"]) for e in entities)),
+        "pass2_swallowed_len_m": float(pass2_len),
+        "pass2_entities": int(pass2_entities),
+        "margin_m": float(margin_m),
+        "eps_m": float(eps_m),
+        "seg_len_m": float(seg_len_m),
+    }
+    return entities, stats
+
+
+def _load_da_geoms(maps_root, map_version, map_name):
+    """官方 DA 4 源层（devkit nuplan_map.py:432-446 同源）-> shapely 几何列表。"""
+    from nuplan.database.maps_db.gpkg_mapsdb import GPKGMapsDB
+    import pandas as pd
+    maps_db = GPKGMapsDB(map_root=str(maps_root), map_version=str(map_version))
+    frames = []
+    for layer in ("road_segments", "intersections", "generic_drivable_areas", "carpark_areas"):
+        try:
+            frames.append(maps_db.load_vector_layer(map_name, layer))
+        except Exception as e:
+            raise RuntimeError(f"DA source layer {layer} not loadable: {e}") from e
+    gdf = pd.concat(frames)
+    return [g for g in gdf.geometry if g is not None and not g.is_empty]
+
+
 def _stop_line_segment_and_heading(polygon, approach_xy=None):
     """Stop polygon -> ((x1,y1),(x2,y2)) of the painted line + the travel heading.
 
@@ -476,6 +729,10 @@ def main():
     parser.add_argument("--map-version", default="nuplan-maps-v1.0")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--fingerprint", default=None, help="where to write the build fingerprint json (default: <bin>.fingerprint.json)")
+    parser.add_argument("--da-clip", choices=["off", "full"], default="off",
+                        help="off = 旧 bin 行为（字节级回归基准）；full = DA 并集边界栅栏发射")
+    parser.add_argument("--da-clip-margin", type=float, default=DA_CLIP_MARGIN_M,
+                        help=f"栅栏自 DA 边界外推米数（P6 预登记规则触发，默认 {DA_CLIP_MARGIN_M}）")
     args = parser.parse_args()
 
     t0 = time.time()
@@ -503,10 +760,30 @@ def main():
         edge_types[r["kind"]] = edge_types.get(r["kind"], 0) + 1
     print(f"non-lane roads: {edge_types}")
 
+    da_clip_stats = None
+    if args.da_clip == "full":
+        from shapely.geometry import LineString
+        da_geoms = _load_da_geoms(args.maps_root, args.map_version, args.map)
+        b3_lines = [LineString(np.asarray(r["xy"], dtype=np.float64))
+                    for r in extra_roads if r["type"] == ROAD_EDGE_BOUNDARY]
+        da_entities, da_clip_stats = da_clip_gap_entities(
+            da_geoms, b3_lines, margin_m=args.da_clip_margin)
+        extra_roads = extra_roads + da_entities
+        print(f"[da-clip] margin={args.da_clip_margin} stats={da_clip_stats}")
+        edge_types = {}
+        for r in extra_roads:
+            edge_types[r["kind"]] = edge_types.get(r["kind"], 0) + 1
+        print(f"non-lane roads (with da-clip): {edge_types}")
+
     all_points = np.concatenate([np.asarray(l["xy"], dtype=np.float64) for l in lanes])
     origin = all_points.mean(axis=0)
     out_path = Path(args.output_dir) / f"nuplan__{args.map}.bin"
-    elements = list(lanes) + [{"type": r["type"], "xy": r["xy"]} for r in extra_roads]
+    # kind 透传（glm 必修#1）：thin_extras_to_cell_cap 的 dropped 统计按 kind 报告，
+    # 否则 da_clip_edge 与 boundary_type_3 同为 21 不可判
+    elements = list(lanes) + [
+        {"type": r["type"], "xy": r["xy"], "kind": r.get("kind", str(r["type"]))}
+        for r in extra_roads
+    ]
     info = build_city_bin(elements, traffic, out_path, scenario_id=f"nuplan__{args.map}", origin=origin)
     size_mb = out_path.stat().st_size / 1e6
     print(f"[{time.time()-t0:.1f}s] wrote {out_path} ({size_mb:.1f} MB), origin=({origin[0]:.1f}, {origin[1]:.1f}) not stored")
@@ -537,6 +814,7 @@ def main():
         "origin_stored": False,
         "stop_types": {str(k): v for k, v in stop_stats["stop_types"].items()},
         "edge_kinds": edge_types,
+        "da_clip": {"mode": args.da_clip, **da_clip_stats} if da_clip_stats else {"mode": "off"},
         "layers": {k: len(v) for k, v in layers.items()},
         "build_seconds": round(time.time() - t0, 1),
     }

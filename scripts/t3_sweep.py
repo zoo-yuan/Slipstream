@@ -330,13 +330,24 @@ ARMS: dict[str, dict[str, float | str]] = {
                      "env.map_dir": "artifacts/realmaps/bins_mix16n8", "env.num_maps": 16,
                      "train.learning_rate": 0.00025,
                      "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
+    # 组合臂 C1（2026-12-01，ADR-0014 处方执行，提案 da-clip-combined-arm-proposal v2.1）：
+    # RM_mix_ft_n8 配方原样，唯一变量 = map_dir 指 DA 裁剪池（bins_mix16n8_da = 同构
+    # 8 CARLA + 4 DA-bin + 4 dup）。训练侧 DA 栅栏 = reward_offroad 执法面与官方
+    # drivable_area 对齐（门①/门②过：栅栏连续性 0.0% 未覆盖、thin 零丢）。
+    # 判定门见提案 §3（大结果门/机制门/无害门/2×2+2 归因）。
+    "RM_mix_ft_n8_da": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
+                        "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
+                        "env.speed_limit_random_prob": 1.0,
+                        "env.map_dir": "artifacts/realmaps/bins_mix16n8_da", "env.num_maps": 16,
+                        "train.learning_rate": 0.00025,
+                        "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
     "RM_full_ft": {"reward_progress_lo": 2.5e-3, "reward_progress_hi": 2.5e-2, "train.ent_coef": 0.05,
                    "reward_offroad_lo": 2.0, "reward_offroad_hi": 3.0, "goal_speed_mode": "lane_limit",
                    "env.speed_limit_random_prob": 1.0,
                    "env.map_dir": "artifacts/realmaps/bins_full12", "env.num_maps": 12,
                    "@load_model_path": "artifacts/t7-realmaps/e3_init/models/model_puffer_drive_001855.pt"},
 }
-ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy", "RM_n3l1_ft": "dodgerblue", "RM_full": "seagreen", "RM_full_ft": "limegreen", "RM_mix_ft": "orange", "RM_mix_ft_lr5": "darkorange", "RM_mix_ft_prog2": "orangered", "RM_mix_ft_lr5prog2": "tomato", "RM_mix_ft_n8": "gold"}
+ARM_COLORS = {"F_ent2": "tab:cyan", "G_ent3": "tab:purple", "H_ent_anneal": "tab:olive", "I_vel3": "tab:red", "J_ent4": "tab:brown", "K_vel6": "tab:pink", "L_ent3_off23": "tab:orange", "M_ent3_coll23": "tab:blue", "N_ent3_anneal_hi": "tab:gray", "P_ent4_off23": "tab:green", "Q_ent3_both23": "tab:red", "R_ent5_off23": "tab:brown", "S_ent6_off23": "tab:purple", "T_ent5_anneal": "tab:olive", "U_ent5_off2530": "tab:green", "V_ent5_off1520": "tab:blue", "W_ent5_progv1": "tab:orange", "X_cap2048": "tab:cyan", "Y_selfplay": "crimson", "Z_selfplay_half": "teal", "E1_lane": "gold", "E2_lane_goal03": "darkviolet", "E3_lane_progv1": "deeppink", "S1_spacer": "slateblue", "S2_spacer_hi": "orangered", "S3_spacer_lo": "mediumseagreen", "S4_ent06_noanchor": "silver", "E4_lane_off35": "coral", "E5_lane_prog35": "mediumspringgreen", "RM_n3l1": "navy", "RM_n3l1_ft": "dodgerblue", "RM_full": "seagreen", "RM_full_ft": "limegreen", "RM_mix_ft": "orange", "RM_mix_ft_lr5": "darkorange", "RM_mix_ft_prog2": "orangered", "RM_mix_ft_lr5prog2": "tomato", "RM_mix_ft_n8": "gold", "RM_mix_ft_n8_da": "darkgoldenrod"}
 
 # progress 未覆盖臂沿用的 config 默认 v1 区间（puffer_drive.yaml 现值，逐字喂 env）。
 PROGRESS_LO_DEFAULT = 2.5e-3

@@ -31,9 +31,9 @@ done
 cd "$V"
 # 口径对齐 t7_val14_run.sh：这两个 env 在拆独立脚本时曾丢失（2026-11-30 10:12 L3S 重跑 26 个
 # 仿真 FileNotFoundError 于 CITY_BIN_DIR 的 lane 相对回退路径）；必须 export 给 shard→run→planner。
-export NUPLAN_VAL_DB_DIR=${NUPLAN_VAL_DB_DIR:-/media/pc/data2/rino_we/nuplan/nuplan-v1.1-val-extracted/nuplan-v1.1_val/data/cache/val}
-# 2026-11-30 00:35 L4 修复：旧默认 val_good 不含 "nuplan-v1.1" 版本子串，devkit
-# ValueError（L4_RM_mix_ft_n8_180M PDM_RC=3）；L3S 成功轮实证的 extracted 路径钉为默认。
+# 2026-11-30 22:4x L4 第二次修复：队列级 env 暗源（10/10 shard 收到 val_good——
+# `${VAR:-default}` 被某父 env 压过，根因未定位，见交接）——改为硬钉，不用条件默认。
+export NUPLAN_VAL_DB_DIR=/media/pc/data2/rino_we/nuplan/nuplan-v1.1-val-extracted/nuplan-v1.1_val/data/cache/val
 export CITY_BIN_DIR=${CITY_BIN_DIR:-$R/artifacts/val14/bins}
 bash scripts/val14_shard.sh "$CKPT" "$R/artifacts/val14/full543-16x/$TOKENS" vegas "$N" "$BASE/$LABEL"
 PDM_ARGS=$(for i in $(seq 0 $((N - 1))); do printf "%s/shard_%d " "$BASE/$LABEL" "$i"; done)

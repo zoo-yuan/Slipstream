@@ -1,6 +1,6 @@
 # STATE
 
-As-of: 12a0e31（2026-12-01 组合臂 C1 大结果：**官方 255 口径恢复**——val 库被 retry-3 补齐 108/108 库，E3@旧bin 重跑 0.6561 与历史四位小数精确复现（同环境锚）；ADR-0014 处方执行完毕出 2×2+2 六跑矩阵——**机制三门全 PASS**（栅栏连续性 0.0%×4、内核 gates 8/8、C1 失败回放 off_DA∧on_bin 0.008% = L1 7.9% 千倍级消灭、E3→C1 DA 翻转 +25−2、C1 DA 合规 0.9490 全场最高），**大结果门 FAIL**（C1 score 0.5682 / making 0.6863——offroad_behavior:stop 的 latch 语义把新执法面转嫁为保守化，训练效应 −0.04~−0.05、bin 单换 −0.009）→ 裁决入 ADR-0015：DA 裁剪机制成立、下一变量 = offroad_behavior 解耦（C2 待 owner）。deepseek 评审位因 provider 余额故障缺席（minimax 顶替，已记档）。汇报纪律：artifacts/da-clip/index.html + 导航 171 入口。）
+As-of: cd798b2（2026-12-01 组合臂 C1 大结果：**官方 255 口径恢复**——val 库被 retry-3 补齐 108/108 库，E3@旧bin 重跑 0.6561 与历史四位小数精确复现（同环境锚）；ADR-0014 处方执行完毕出 2×2+2 六跑矩阵——**机制三门全 PASS**（栅栏连续性 0.0%×4、内核 gates 8/8、C1 失败回放 off_DA∧on_bin 0.008% = L1 7.9% 千倍级消灭、E3→C1 DA 翻转 +25−2、C1 DA 合规 0.9490 全场最高），**大结果门 FAIL**（C1 score 0.5682 / making 0.6863——offroad_behavior:stop 的 latch 语义把新执法面转嫁为保守化，训练效应 −0.04~−0.05、bin 单换 −0.009）→ 裁决入 ADR-0015：DA 裁剪机制成立、下一变量 = offroad_behavior 解耦（C2 待 owner）。deepseek 评审位因 provider 余额故障缺席（minimax 顶替，已记档）。汇报纪律：artifacts/da-clip/index.html + 导航 171 入口。）
 约定：AGENTS.md 是放置规则权威；strata 分层自 2026-11-03 启用；TerraZero 复刻 effort 活图在 `.wayfinder/map.md`（已完成）。**裁决真值在 `docs/adr/0001-0015`**。
 
 ## Where（现状）

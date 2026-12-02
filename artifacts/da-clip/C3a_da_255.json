@@ -1,0 +1,144 @@
+{
+  "label": "C3a_da_255",
+  "table": {
+    "score": {
+      "value": 0.571988116485998,
+      "numerator": 145.8569697039295,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "speed_limit_compliance": {
+      "value": 0.9989790676425082,
+      "numerator": 254.7396622488396,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "driving_direction_compliance": {
+      "value": 0.996078431372549,
+      "numerator": 254.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_is_making_progress": {
+      "value": 0.6862745098039216,
+      "numerator": 175.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "no_ego_at_fault_collisions": {
+      "value": 0.9666666666666667,
+      "numerator": 246.5,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "drivable_area_compliance": {
+      "value": 0.9411764705882353,
+      "numerator": 240.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "time_to_collision_within_bound": {
+      "value": 0.9333333333333333,
+      "numerator": 238.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_is_comfortable": {
+      "value": 0.7254901960784313,
+      "numerator": 185.0,
+      "denominator": 255,
+      "non_null": 255
+    },
+    "ego_progress_along_expert_route": {
+      "value": 0.4999279306655916,
+      "numerator": 127.48162231972586,
+      "denominator": 255,
+      "non_null": 255
+    }
+  },
+  "coverage": {
+    "expected": 255,
+    "found": 255,
+    "missing": [],
+    "unexpected": []
+  },
+  "duplicates": {
+    "policy": "error",
+    "duplicate_tokens": [],
+    "dropped": 0,
+    "conflicts": {},
+    "scenario_score_check_max_abs_diff": 0.0,
+    "sources": [
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_0/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_0"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_1/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_1"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_2/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_2"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_3/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_3"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_4/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_4"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_5/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_5"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_6/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_6"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_7/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_7"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_8/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_8"
+      },
+      {
+        "run": "2026.12.02.19.39.45",
+        "challenge": "closed_loop_reactive_agents_pufferdrive",
+        "checkpoint": "/media/pc/data2/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix/artifacts/l4mix/RM_mix_ft_n8_da_gs80/ckpt/RM_mix_ft_n8_da_gs80/models/model_puffer_drive_001098.pt",
+        "csv": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_9/simulation/closed_loop_reactive_agents_pufferdrive/2026.12.02.19.39.45/aggregator_metric/closed_loop_reactive_agents_weighted_average_metrics_2026.12.02.19.39.45.csv",
+        "group": "/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/val14/C3a_da_255/shard_9"
+      }
+    ]
+  }
+}

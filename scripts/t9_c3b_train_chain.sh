@@ -6,7 +6,7 @@ LANE=/home/zoo/rino_we/808-Scale-AD/Slipstream/artifacts/t7-realmaps/lanes/l4mix
 R=/home/zoo/rino_we/808-Scale-AD/Slipstream
 cd "$LANE"
 log(){ echo "[$(date +%T)] $*"; }
-MARKER=$R/artifacts/t7-realmaps/val14/C3a_da_ig0_255/table.txt
+MARKER=$R/artifacts/t7-realmaps/val14/C3a_da_255/table.txt
 while true; do
   grep -q T9_VAL14_DONE "$MARKER" 2>/dev/null && break
   sleep 120

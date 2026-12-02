@@ -47,6 +47,8 @@ RUNS = [
     ("C1_da_180M", "C1(stop) × DAbin"),
     ("C1_old_bin", "C1(stop) × 旧bin"),
     ("C2_da_ig_255", "C2(ignore) × DAbin"),
+    ("C3a_da_255", "C3a(gs80) × DAbin"),
+    ("C3b_da_255", "C3b(簇) × DAbin"),
 ]
 
 
@@ -202,7 +204,8 @@ E3→C1 +25−2 翻转），但 stop-latch 训练语义把执法面转化为保�
 归因：bin 效应 −0.009（微）；训练效应 −0.043~−0.053。失败判读=保守化残余主导 → 回路线门（下一变量：
 offroad_behavior 解耦），不硬拗。</div>
 
-<div class="banner"><b>C2 预登记判定（互斥三档）：</b>G1 蹭栏门 <b>miss</b>（DA 0.9137 &lt; 0.92）→ 第一档触发：表面错配/撞栏支，making 不解读。
+<div class="banner"><b>C3 双臂预登记判定（终局）：</b>C3a（goal 尺度 80m hop）making 0.6863 = C1 四位小数同值 → <b>G_a FAIL，goal 尺度成分否定</b>；C3b（AOI 簇几何）making 0.6353 &lt; C1 0.6863 → <b>G_b FAIL，粒度成分否定</b>；但 C3b DA <b>0.9647 全场历史最高</b>（E3→C3b +28−1 翻转）。<b>双败 ⇒ 按预登记决策树：根因收敛到对手质量（成分 #3/v4 升主线，ADR-0017）。</b>四臂清算：DA 几何✓已修 / goal 尺度✗ / 粒度✗ / 语义两档✗——行进缺口的所有「数据/几何/语义侧」解释均已排除或修复，剩余主假设 = 对手压力。<br>
+C2 预登记判定（互斥三档）：G1 蹭栏门 <b>miss</b>（DA 0.9137 &lt; 0.92）→ 第一档触发：表面错配/撞栏支，making 不解读。
 训练曲线机理：C2 训练期 collision_rate <b>0.3611</b>（C1 0.1363 的 2.7×）、goals 0.007（C1 0.082）、ret −1.14（C1 −0.31）——
 ignore 让越界车继续行驶，在 80-agent 密集环境变成移动路障 → <b>collision-latch 洪流</b> → 策略学「躲疯子」而非「恢复」。
 <b>stop-latch 的隔离功能被反证</b>：它不只是保守化放大器，更是密集 self-play 的安全隔离。两个训练语义（stop/ignore）在

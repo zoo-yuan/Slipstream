@@ -44,8 +44,9 @@ RUNS = [
     ("E3_da_bin", "E3 × DAbin"),
     ("L4_oldbin_255", "L4 × 旧bin"),
     ("L4_dabin_255b", "L4 × DAbin（不重训最小方案）"),
-    ("C1_da_180M", "C1 × DAbin（主读数）"),
-    ("C1_old_bin", "C1 × 旧bin（归因细胞）"),
+    ("C1_da_180M", "C1(stop) × DAbin"),
+    ("C1_old_bin", "C1(stop) × 旧bin"),
+    ("C2_da_ig_255", "C2(ignore) × DAbin"),
 ]
 
 
@@ -194,12 +195,19 @@ def main():
 <h1>组合臂 C1：bin DA 裁剪 × nuPlan 曝光 —— 官方 255 大结果</h1>
 <div class="sub">ADR-0014 处方执行 · 提案 <code>.scratch/proposals/da-clip-combined-arm-proposal.md</code> v2.1（glm+minimax 双评审过门） ·
 官方 DA = devkit nuplan_map.py:432 四层并集 · metric = ego 四角+0.3 m+路线豁免 · 255 口径 = retry-3 db + 108 log_names 过滤（与 11-20 E3 历史读数 0.6561 精确复现同口径）</div>
-<div class="banner">已收 {got}/6 表 · 生成时间本地（脚本 <code>scripts/t9_da_clip_report.py</code>；重跑：<code>.venv/bin/python scripts/t9_da_clip_report.py</code>）</div>
+<div class="banner">已收 {got}/7 表 · 生成时间本地（脚本 <code>scripts/t9_da_clip_report.py</code>；重跑：<code>.venv/bin/python scripts/t9_da_clip_report.py</code>）</div>
 <div class="banner"><b>预登记判定（提案 §3）：</b>机制门①②③ <b>PASS</b>（栅栏连续 0.0%×4 / 内核 gates 8/8 / 泄漏 0.008%）；
 大结果门 <b>FAIL</b>（C1 score 0.5682 &lt; 0.6361；making 0.6863 &lt; 0.8176）——DA 合规修复真实（0.9490 全场最高 +
 E3→C1 +25−2 翻转），但 stop-latch 训练语义把执法面转化为保守化（making −0.09~−0.11）。
 归因：bin 效应 −0.009（微）；训练效应 −0.043~−0.053。失败判读=保守化残余主导 → 回路线门（下一变量：
 offroad_behavior 解耦），不硬拗。</div>
+
+<div class="banner"><b>C2 预登记判定（互斥三档）：</b>G1 蹭栏门 <b>miss</b>（DA 0.9137 &lt; 0.92）→ 第一档触发：表面错配/撞栏支，making 不解读。
+训练曲线机理：C2 训练期 collision_rate <b>0.3611</b>（C1 0.1363 的 2.7×）、goals 0.007（C1 0.082）、ret −1.14（C1 −0.31）——
+ignore 让越界车继续行驶，在 80-agent 密集环境变成移动路障 → <b>collision-latch 洪流</b> → 策略学「躲疯子」而非「恢复」。
+<b>stop-latch 的隔离功能被反证</b>：它不只是保守化放大器，更是密集 self-play 的安全隔离。两个训练语义（stop/ignore）在
+DA 栅栏上都失败 → 指针转向训练分布假设（ADR-0014 遗留：whole-city bin × 密集 self-play 对行进不利）。C3 候选与
+owner 裁决见 ADR-0016。</div>
 
 <h2>① 2×2+2 主表（官方 255，delta 相对 E3@旧bin 锚）</h2>
 <table>{header}{''.join(rows_html)}</table>

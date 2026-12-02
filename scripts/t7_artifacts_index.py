@@ -96,15 +96,44 @@ def render(items: list[dict]) -> str:
     for k in by_group:
         by_group[k].sort(key=lambda x: -x["mtime"])
 
-    def item_html(it: dict) -> str:
+    now = time.time()
+    glabel = dict(GROUPS)
+
+    def rel_time(mt: float) -> str:
+        d = now - mt
+        if d < 90:
+            return "刚刚"
+        if d < 3600:
+            return f"{int(d // 60)} 分钟前"
+        if d < 86400:
+            return f"{d / 3600:.1f} 小时前"
+        return f"{d / 86400:.1f} 天前"
+
+    def item_html(it: dict, hero: bool = False) -> str:
+        full = time.strftime("%Y-%m-%d %H:%M", time.localtime(it["mtime"]))
         d = time.strftime("%m-%d %H:%M", time.localtime(it["mtime"]))
         name = it["rel"].rsplit("/", 1)[-1] if "/" in it["rel"] else it["rel"]
         dirname = it["rel"].rsplit("/", 1)[0] if "/" in it["rel"] else ""
         label = html_mod.escape(dirname or name)
         t = html_mod.escape(it["title"] or "")
+        fresh = (now - it["mtime"]) < 48 * 3600
+        badge = '<span class="new">NEW</span>' if fresh else ""
+        rt = f'<span class="rt">{rel_time(it["mtime"])}</span>'
+        if hero:
+            g = html_mod.escape(glabel.get(it["group"], it["group"]))
+            return (f'<tr class="hero-row" data-q="{html_mod.escape((label + " " + t + " " + it["rel"]).lower())}">'
+                    f'<td class="mono">{full}</td><td>{rt}</td><td>{badge}</td>'
+                    f'<td><span class="grp-tag">{g}</span></td>'
+                    f'<td><a href="{html_mod.escape(it["rel"])}">{label}</a></td>'
+                    f'<td class="t">{t}</td></tr>')
         return (f'<div class="item" data-q="{html_mod.escape((label + " " + t + " " + it["rel"]).lower())}">'
-                f'<a href="{html_mod.escape(it["rel"])}">{label}</a>'
-                f'<span class="t">{t}</span><span class="d">{d}</span></div>')
+                f'{badge}<a href="{html_mod.escape(it["rel"])}">{label}</a>'
+                f'<span class="t">{t}</span><span class="d" title="{full}">{d}</span>{rt}</div>')
+
+    # —— 最新更新榜（跨组按 mtime 倒序前 12；owner 2026-12-02 需求：时间戳+谁最新）——
+    recent = sorted((it for it in items if it["rel"] != "index.html"), key=lambda x: -x["mtime"])[:12]
+    hero_rows = "".join(item_html(it, hero=True) for it in recent)
+    hero_ts = time.strftime("%Y-%m-%d %H:%M", time.localtime())
 
     sections = ""
     counts = {}
@@ -138,17 +167,27 @@ section{{margin-bottom:14px}} h2{{font-size:13px;color:#9fd3ff;margin:0;cursor:p
 .t{{color:#8b98a9;font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .d{{color:#5b6675;font-size:11px;white-space:nowrap}} .mono{{font-size:11px}}
 .rn{{color:#d29922;min-width:220px}}
+.new{{background:#238636;color:#fff;font-size:9px;font-weight:700;border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:1px}}
+.rt{{color:#7ee787;font-size:11px;white-space:nowrap;margin-left:8px}}
+.hero{{background:#10161d;border:1px solid #2e5c50;border-radius:10px;padding:10px 14px;margin-bottom:16px}}
+.hero h2{{border:none;background:none;margin-bottom:6px}}
+.hero table{{width:100%;border-collapse:collapse}}
+.hero-row td{{padding:4px 8px;border-bottom:1px solid #141b23;text-align:left}}
+.hero-row a{{color:#58a6ff;text-decoration:none;font-weight:700}} .hero-row a:hover{{text-decoration:underline}}
+.grp-tag{{color:#d29922;font-size:11px}}
 .note{{color:#8b98a9;font-size:11px;margin-top:18px}}
 </style></head><body>
 <h1>Slipstream · artifacts 实验导航</h1>
 <div class="sub">{n} 个本地入口（index.html / 顶层报告 / 诊断页；叶子回放页由各自入口链接）· 生成器 scripts/t7_artifacts_index.py · 实验收尾请重跑刷新</div>
 <input id="q" placeholder="过滤：名称 / 标题 / 路径…" oninput="filter(this.value)">
+<div class="hero"><h2>🕐 最新更新（跨组 top 12 · 完成时间戳 · NEW = 48h 内）· 页面生成于 {hero_ts}</h2>
+<table>{hero_rows}</table></div>
 {sections}
 <div class="note">分组：{ " / ".join(f"{label} {counts.get(k,0)}" for k, label in GROUPS) }。
 死链自检：生成器内置（check_report_links）。远端资产路径中 $R = /home/zoo/rino_we/808-Scale-AD/Slipstream。</div>
 <script>
 function tog(h){{const g=h.nextElementSibling;g.style.display=g.style.display==='none'?'':'none';}}
-function filter(v){{v=v.toLowerCase();document.querySelectorAll('.item').forEach(e=>{{e.style.display=(!v||e.dataset.q.includes(v))?'':'none'}});}}
+function filter(v){{v=v.toLowerCase();document.querySelectorAll('.item,.hero-row').forEach(e=>{{e.style.display=(!v||e.dataset.q.includes(v))?'':'none'}});}}
 </script></body></html>"""
 
 

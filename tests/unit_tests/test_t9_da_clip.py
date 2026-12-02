@@ -199,3 +199,81 @@ def test_swallowed_notch_gets_pass2_fence():
     # 凹口内部（x<9, |y|<0.5）必须有栅栏点
     in_notch = [p for e in ents for p in e["xy"] if p[0] < 9.0 and abs(p[1]) < 0.5]
     assert in_notch, f"pass-2 fence must cover the notch rim, got {stats}"
+
+
+# ---------------------------------------------------------------- AOI 簇过滤（C3b）
+def _mk_gdf(geoms):
+    import pandas as pd
+    try:
+        import geopandas as gpd
+        return gpd.GeoDataFrame({"geometry": geoms, "fid": range(len(geoms))})
+    except ImportError:
+        return pd.DataFrame({"geometry": geoms, "fid": range(len(geoms))})
+
+
+@shapely_required
+def test_aoi_filter_keeps_intersecting_whole():
+    layers = {
+        "baseline_paths": _mk_gdf([
+            LineString([(0, 0), (10, 0)]),          # 框内
+            LineString([(-5, 5), (15, 5)]),         # 横穿（保整条）
+            LineString([(20, 20), (30, 20)]),       # 框外
+        ]),
+        "lanes_polygons": _mk_gdf([box(-1, -1, 1, 1)]),
+        "lane_connectors": _mk_gdf([]),
+        "boundaries": _mk_gdf([LineString([(0, 10), (10, 10)])]),
+        "stop_polygons": _mk_gdf([]),
+        "crosswalks": _mk_gdf([]),
+        "road_segments": _mk_gdf([box(-1, -1, 5, 1), box(100, 100, 101, 101)]),
+        "intersections": _mk_gdf([]),
+        "generic_drivable_areas": _mk_gdf([]),
+        "carpark_areas": _mk_gdf([]),
+    }
+    out, stats = b.filter_layers_by_aoi(layers, (0.0, 0.0, 10.0, 10.0))
+    assert len(out["baseline_paths"]) == 2 and stats["after"]["baseline_paths"] == 2
+    # 横穿线保整条（不裁剪）：端点在框外也保留
+    xs = [c[0] for c in out["baseline_paths"].geometry.iloc[1].coords]
+    assert min(xs) <= -5.0 + 1e-9
+    # DA 源层按保留 lane 足迹过滤：近 lane 的留、远离的丢（即使不在 bbox 内也可丢）
+    assert len(out["road_segments"]) == 1
+    assert stats["after"]["road_segments"] == 1
+
+
+@shapely_required
+def test_aoi_da_layer_outside_bbox_but_near_lane_kept():
+    # glm R2 关键例：DA 多边形在 bbox 外但贴着保留 lane 足迹 → 必须保留
+    layers = {
+        "baseline_paths": _mk_gdf([LineString([(0, 0), (10, 0)])]),
+        "lanes_polygons": _mk_gdf([]),
+        "lane_connectors": _mk_gdf([]),
+        "boundaries": _mk_gdf([]),
+        "stop_polygons": _mk_gdf([]),
+        "crosswalks": _mk_gdf([]),
+        "road_segments": _mk_gdf([box(10.0, -1.0, 14.0, 1.0)]),  # bbox 外（x>10）但贴 lane 端
+        "intersections": _mk_gdf([]),
+        "generic_drivable_areas": _mk_gdf([]),
+        "carpark_areas": _mk_gdf([]),
+    }
+    out, _ = b.filter_layers_by_aoi(layers, (0.0, 0.0, 10.0, 10.0))
+    assert len(out["road_segments"]) == 1, "DA 源层按足迹过滤：贴 lane 的框外多边形必留"
+
+
+@shapely_required
+def test_aoi_stats_denominators():
+    layers = {
+        "baseline_paths": _mk_gdf([LineString([(0, 0), (1, 1)])]),
+        "lanes_polygons": _mk_gdf([]),
+        "lane_connectors": _mk_gdf([]),
+        "boundaries": _mk_gdf([]),
+        "stop_polygons": _mk_gdf([]),
+        "crosswalks": _mk_gdf([]),
+        "road_segments": _mk_gdf([]),
+        "intersections": _mk_gdf([]),
+        "generic_drivable_areas": _mk_gdf([]),
+        "carpark_areas": _mk_gdf([]),
+    }
+    _, stats = b.filter_layers_by_aoi(layers, (0.0, 0.0, 10.0, 10.0))
+    for k in ("aoi", "before", "after"):
+        assert k in stats
+    for key in ("baseline_paths", "road_segments"):
+        assert key in stats["before"] and key in stats["after"]

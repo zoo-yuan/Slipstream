@@ -722,6 +722,47 @@ def gpkg_traffic(layers, lanes, lane_index_by_fid, conn_index_by_fid):
     return traffic, stats
 
 
+def filter_layers_by_aoi(layers, aoi, da_lane_margin_m=5.0):
+    """AOI bbox 过滤（C3 簇课程，提案 c3-aoi-cluster v2.1；glm R1/R2 + minimax #5）。
+
+    aoi = (x0, y0, x1, y1) UTM。语义：①地图六层各保「与 bbox 相交的整条几何」（不裁剪）；
+    ②DA 四源层按「与任一保留 lane 足迹 buffer(da_lane_margin_m) 相交」过滤——不按 bbox，
+    防接缝栅栏横切保留 lane（glm R2）。返回 (filtered_layers, stats)。
+    纯 pandas+shapely，可本地构造小帧单测（无 geopandas 依赖）。"""
+    import pandas as pd
+    import shapely
+    from shapely.geometry import box
+    from shapely.ops import unary_union
+
+    bx = box(*aoi)
+    out = dict(layers)
+    stats = {"aoi": [float(v) for v in aoi], "before": {}, "after": {}}
+    for key in ("baseline_paths", "lanes_polygons", "lane_connectors", "boundaries",
+                "stop_polygons", "crosswalks"):
+        gdf = layers[key]
+        stats["before"][key] = int(len(gdf))
+        mask = gdf.geometry.intersects(bx)
+        out[key] = gdf[mask]
+        stats["after"][key] = int(len(out[key]))
+    # DA 四源层：保留 lane 足迹（buffer 5 m）相交者留
+    da_keys = ("road_segments", "intersections", "generic_drivable_areas", "carpark_areas")
+    retained = out["baseline_paths"]
+    lane_union = unary_union(list(retained.geometry)) if len(retained) else None
+    footprint = lane_union.buffer(da_lane_margin_m) if lane_union is not None else None
+    for key in da_keys:
+        if key not in layers:
+            continue
+        gdf = layers[key]
+        stats["before"][key] = int(len(gdf))
+        if footprint is None:
+            out[key] = gdf.iloc[0:0]
+        else:
+            mask = [g is not None and g.intersects(footprint) for g in gdf.geometry]
+            out[key] = gdf[mask]
+        stats["after"][key] = int(len(out[key]))
+    return out, stats
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--map", required=True, help="map name, e.g. us-nv-las-vegas-strip")
@@ -733,10 +774,20 @@ def main():
                         help="off = 旧 bin 行为（字节级回归基准）；full = DA 并集边界栅栏发射")
     parser.add_argument("--da-clip-margin", type=float, default=DA_CLIP_MARGIN_M,
                         help=f"栅栏自 DA 边界外推米数（P6 预登记规则触发，默认 {DA_CLIP_MARGIN_M}）")
+    parser.add_argument("--aoi", default=None, metavar="X0,Y0,X1,Y1",
+                        help="UTM bbox 簇过滤（C3 簇课程）：地图层保整条相交几何，DA 四源层按"
+                             "保留 lane 足迹（buffer 5 m）过滤；与 --da-clip 组合安全")
     args = parser.parse_args()
 
     t0 = time.time()
     layers = load_gpkg_layers(args.maps_root, args.map_version, args.map)
+    aoi_stats = None
+    if args.aoi:
+        aoi = tuple(float(v) for v in args.aoi.split(","))
+        if len(aoi) != 4 or aoi[0] >= aoi[2] or aoi[1] >= aoi[3]:
+            raise SystemExit(f"--aoi 非法: {args.aoi}")
+        layers, aoi_stats = filter_layers_by_aoi(layers, aoi)
+        print(f"[aoi] {aoi_stats}")
     print(f"[{time.time()-t0:.1f}s] layers loaded: " + ", ".join(f"{k}={len(v)}" for k, v in layers.items()))
 
     lanes, lane_index_by_fid, conn_index_by_fid = gpkg_lanes(layers)
@@ -815,6 +866,7 @@ def main():
         "stop_types": {str(k): v for k, v in stop_stats["stop_types"].items()},
         "edge_kinds": edge_types,
         "da_clip": {"mode": args.da_clip, **da_clip_stats} if da_clip_stats else {"mode": "off"},
+        "aoi": aoi_stats,
         "layers": {k: len(v) for k, v in layers.items()},
         "build_seconds": round(time.time() - t0, 1),
     }

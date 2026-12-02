@@ -1,6 +1,7 @@
 #!/bin/bash
 # tt2b_chain.sh -- TT-2b chain on lab42 (CPU; cwd = lane overlay root, $PY = venv python):
-#   build one dataset per TT-2a run (tt_rollout_export.py build --speed-guard report) -> train the two
+#   build one dataset per TT-2a run (tt_rollout_export.py build --speed-guard report --guard-fail skip；
+#   2026-12-02 owner 批准 skip——v2 的 abort 守卫把 4/6 run 打挂、链自中止) -> train the two
 #   arms in parallel -> export -> open-loop evaluation (tt_eval.py). Logs and outputs stay under
 #   OUT_ROOT; every command runs with OMP/MKL_NUM_THREADS = TT_THREADS (default 8).
 #
@@ -33,7 +34,7 @@ for i in $ALL_RUNS; do
   if [ -f "$DS/run_$i/meta.json" ]; then note "build run_$i: dataset already present"; continue; fi
   rmdir "$DS/run_$i" 2>/dev/null   # only an EMPTY dir left by an aborted build; build refuses the rest
   ( limited "$PY" scripts/tt_rollout_export.py build --run-dir "$ROLL/run_$i" --ckpt "$CKPT" \
-      --out "$DS/run_$i" --device cpu --speed-guard report; echo $? > "$DS/run_$i.rc" ) \
+      --out "$DS/run_$i" --device cpu --speed-guard report --guard-fail skip; echo $? > "$DS/run_$i.rc" ) \
       > "$LOGS/build_run_$i.log" 2>&1 < /dev/null &
   pids+=($!)
 done
